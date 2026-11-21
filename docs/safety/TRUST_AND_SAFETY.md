@@ -968,7 +968,7 @@ environment, cwd, or filesystem surface.
 ### Language catalog
 
 The editor catalog contains app-global data, never workspace files. It serves
-manifest-referenced `.json` and `.wasm` only, never `.js`. Reads are bearer-
+manifest-referenced `.json` only, never `.js` or WASM. Reads are bearer-
 gated when configured. `LANGUAGE_CATALOG_ENABLED` gates the surface and defaults
 on. The root is the catalog bundled with the backend, loaded once at startup; a
 catalog that is absent or rejected returns 404 and clients use bundled assets.
@@ -976,7 +976,7 @@ catalog that is absent or rejected returns 404 and clients use bundled assets.
 A generation is accepted only after all paths, hashes, sizes, language claims,
 grammar relationships, theme maps, and JSON depth validate. Required caps are
 256 languages, 4,096 claims with at most 64 per language, 256 primary and 512
-auxiliary grammars, dependency depth 8, 2 MiB per grammar or WASM, 64 KiB per
+auxiliary grammars, dependency depth 8, 2 MiB per grammar, 64 KiB per
 language configuration, 32 MiB aggregate bytes, and JSON depth 32. Schema-2
 injection graphs must be acyclic; each grammar may name at most 128 external
 scopes. Accepted bytes are pinned in memory.
@@ -1029,6 +1029,13 @@ queues. Outstanding requests are capped at 16 per socket and 64 per process.
 Initialize, feature, and shutdown deadlines are 20, 10, and 3 seconds. Changes
 coalesce for 150 ms; idle children close after 10 minutes.
 
+The process caps count a child until it has exited. At a cap, the host closes
+the least recently used instance that has no documents and no outstanding
+requests, waits for its child to exit (up to the shutdown deadline), and only
+then starts the new one. It refuses with `process_limit` when no instance is
+idle or closing. An instance that failed past its restart budget closes with
+its last document.
+
 Client versions increase strictly. Backend LSP versions continue across replay.
 Non-monotonic input requires resync. Crash restart is capped at 3 in 5 minutes
 and clears after 10 healthy minutes. Replay uses the latest bounded in-memory
@@ -1044,19 +1051,15 @@ JSON-RPC `-32601`. Buffer and server payloads are never logged or persisted.
 
 ### visionOS code editor
 
-The editor web view serves vendored Monaco only through the private
-`agentroom-editor://` bundle scheme. Its CSP uses `default-src 'none'`, limits
-scripts, styles, fonts, and images to bundled/data sources, permits bundled WASM,
-and sets `connect-src 'none'`. Navigation permits only the editor origin and
-hostless `about:blank`.
+The editor is native TextKit 2 with no web view and runs no downloaded code.
+TextMate grammars, language configurations and themes are JSON data, from the
+app bundle or the backend catalog; the Swift tokenizer links Oniguruma and
+compiles grammar patterns itself. A missing or rejected catalog asset falls back
+to the bundled copy.
 
-The native-web bridge accepts a fixed message set. File text, HEAD baseline,
-and literal search query enter JavaScript as JSON-encoded string arguments,
-never HTML. Find is regex-off and capped at 1,000 matches; result messages carry
-counts and ordinals, not matched content. Edits save only through the bounded
-workspace PUT. The read-only side-by-side diff has no extra write or network
-path. TextMate grammars, language configurations, themes, and Oniguruma WASM are
-data injected by native code; missing assets fall back to bundled behavior.
+Find is literal, never a regex, and capped at 1,000 matches; the find bar shows
+counts and ordinals. Edits save only through the bounded workspace PUT. The
+read-only side-by-side diff has no extra write or network path.
 
 ## Attachments and artifacts
 

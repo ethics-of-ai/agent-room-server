@@ -11,7 +11,7 @@ const corpusPath = resolve(__dirname, "fixtures/editorGrammarCorpus.json");
 // The engine the headset runs is the vendored one under the visionOS tree; the public
 // mirror ships the catalog without it, so this suite skips there rather than pretending
 // another build of the engine is the same thing.
-const engineDir = resolve(repoRoot, "apps/visionos/AgentRoom/Resources/Monaco/vs-textmate");
+const engineDir = resolve(repoRoot, "apps/backend/test/fixtures/vs-textmate");
 const hasEngine = existsSync(join(engineDir, "vscode-textmate.js")) && existsSync(join(engineDir, "vscode-oniguruma.js"));
 
 interface CorpusExpectation {
@@ -56,7 +56,7 @@ const require = createRequire(__filename);
 async function loadEngine(store: EditorCatalogStore, manifest: EditorCatalogManifest): Promise<Engine> {
   const textmate = require(join(engineDir, "vscode-textmate.js"));
   const oniguruma = require(join(engineDir, "vscode-oniguruma.js"));
-  const wasm = (await store.readAsset(manifest.engine.onigWasm.path))!.data;
+  const wasm = await readFile(join(engineDir, "onig.wasm"));
   await oniguruma.loadWASM(wasm.buffer.slice(wasm.byteOffset, wasm.byteOffset + wasm.byteLength));
   const entries = new Map(
     [...manifest.grammars, ...(manifest.scopeGrammars ?? [])].map((grammar) => [grammar.scopeName, grammar])

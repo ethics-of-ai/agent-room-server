@@ -69,6 +69,7 @@ describe.skipIf(!mirrorPresent)("public mirror manifest", () => {
         "docs/engineering/VISIONOS_DESIGN_PRINCIPLES.md",
         "docs/engineering/VISIONOS_LANGUAGE_INTELLIGENCE.md",
         "docs/engineering/VISIONOS_LANGUAGE_DEPENDENCY_UPDATES.md",
+        "docs/engineering/VISIONOS_CODE_EDITOR.md",
         "docs/engineering/VISIONOS_PROFILE_SELECTION.md"
       ])
     );
@@ -108,7 +109,7 @@ describe.skipIf(!mirrorPresent)("public mirror manifest", () => {
     }
     for (const path of [
       "apps/visionos/project.yml",
-      "apps/visionos/AgentRoom/Resources/Monaco/vs/editor.api.js",
+      "apps/visionos/AgentRoom/Resources/EditorAssets/grammars/swift.tmLanguage.json",
       // The release-credential wizard drives this operator's own Apple team
       // and GitHub org. It is operator tooling, not part of the product a
       // reader of the public repository builds.

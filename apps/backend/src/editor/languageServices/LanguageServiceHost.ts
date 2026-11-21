@@ -5,10 +5,12 @@ import type { LocalWorkspaceRegistry } from "../../workspace/LocalWorkspaceRegis
 import { LanguageServiceError } from "./errors";
 import { LspEditorLanguageService } from "./LspEditorLanguageService";
 import { DEFAULT_LANGUAGE_SERVICE_LIMITS, type LanguageServiceLimits } from "./limits";
-import { normalizeDiagnostics, normalizeFeatureResult } from "./normalize";
+import { languageServiceFeatures, normalizeFeatureResult } from "./featureTable";
+import { normalizeDiagnostics } from "./normalize";
+import { makeRoomForInstance } from "./processCaps";
 import { languageServiceInstanceKey, resolveLanguageServiceProject } from "./projectRoot";
 import { LanguageServiceRegistry } from "./registry";
-import { utf8Bytes, validPosition, validRange } from "./text";
+import { TextLines, utf8Bytes, validPosition, validRange } from "./text";
 import type { EditorLanguageService, LanguageServiceSpawner } from "./types";
 import { failureStatusFrame, instanceStatusFrame } from "./status";
 import type {
@@ -22,9 +24,12 @@ export type { LanguageServiceConnectionPort } from "./hostTypes";
 
 export class LanguageServiceHost {
   private readonly instances = new Map<string, ServiceInstance>();
+  /** Instances removed from `instances` whose process is still closing. */
+  private readonly closingInstances = new Map<ServiceInstance, Promise<void>>();
   private readonly leases = new Map<string, string>();
   private readonly lspVersions = new Map<string, number>();
-  private readonly openingConnections = new Map<string, { cancelled: boolean; workspaceId: string }>();
+  /** Opens still in progress, with the path lease each holds once it has one. */
+  private readonly openingConnections = new Map<string, { cancelled: boolean; workspaceId: string; leaseKey?: string }>();
   private globalDocumentBytes = 0;
   private closing = false;
 
@@ -55,7 +60,7 @@ export class LanguageServiceHost {
     if (bytes > this.limits.maxDocumentBytes) {
       throw new LanguageServiceError("document_too_large", "Document exceeds the 256 KiB limit");
     }
-    const opening = { cancelled: false, workspaceId: connection.workspaceId };
+    const opening: { cancelled: boolean; workspaceId: string; leaseKey?: string } = { cancelled: false, workspaceId: connection.workspaceId };
     this.openingConnections.set(connection.id, opening);
     let instance: ServiceInstance | undefined;
     let leaseKey: string | undefined;
@@ -70,14 +75,25 @@ export class LanguageServiceHost {
       const project = await resolveLanguageServiceProject(workspace, input.path, input.languageId, descriptors);
       this.assertOpening(opening);
       leaseKey = `${connection.workspaceId}\0${project.relativePath}`;
-      if (this.leases.has(leaseKey)) {
-        throw new LanguageServiceError("document_busy", "Document is already open in another editor tab");
-      }
 
       const key = languageServiceInstanceKey(connection.workspaceId, project.descriptor.id, project.projectRoot);
       instance = this.instances.get(key);
-      if (!instance) {
-        this.enforceProcessLimits(connection.workspaceId);
+      while (!instance) {
+        // Closing an idle instance takes up to the shutdown deadline, and the new process waits
+        // for it. Nothing awaits between the final cap check and `instances.set`.
+        const room = makeRoomForInstance({
+          workspaceId: connection.workspaceId,
+          limits: this.limits,
+          live: this.instances.values(),
+          closing: this.closingInstances,
+          dispose: (victim) => this.disposeInstance(victim)
+        });
+        if (room) {
+          await room;
+          this.assertOpening(opening);
+          instance = this.instances.get(key);
+          continue;
+        }
         instance = {
           key,
           workspaceId: connection.workspaceId,
@@ -92,6 +108,10 @@ export class LanguageServiceHost {
         };
         this.instances.set(key, instance);
       }
+      // Eviction may have yielded to another open; check and acquire the lease without awaiting.
+      if (this.leases.has(leaseKey)) {
+        throw new LanguageServiceError("document_busy", "Document is already open in another editor tab");
+      }
       if (instance.documents.size + instance.pendingDocuments >= this.limits.maxDocumentsPerProcess) {
         throw new LanguageServiceError("document_limit", "Language-service process has too many open documents");
       }
@@ -102,10 +122,12 @@ export class LanguageServiceHost {
       this.globalDocumentBytes += bytes;
       reserved = true;
       this.leases.set(leaseKey, connection.id);
+      opening.leaseKey = leaseKey;
       if (instance.idleTimer) {
         clearTimeout(instance.idleTimer);
         instance.idleTimer = undefined;
       }
+      instance.idleSince = undefined;
 
       await this.ensureStarted(instance);
       this.assertOpening(opening);
@@ -185,12 +207,13 @@ export class LanguageServiceHost {
     if (!instance.descriptor.featureKinds.includes(input.kind)) {
       throw new LanguageServiceError("invalid_frame", "Feature is not supported by this language service");
     }
-    if (["completion", "hover", "definition"].includes(input.kind)) {
-      if (!input.position || !validPosition(shadow.text, input.position)) {
+    const lines = TextLines.of(shadow.text);
+    if (languageServiceFeatures[input.kind].needsPosition) {
+      if (!input.position || !validPosition(lines, input.position)) {
         throw new LanguageServiceError("invalid_position", "Request position is outside the document");
       }
     }
-    if (input.range && !validRange(shadow.text, input.range)) {
+    if (input.range && !validRange(lines, input.range)) {
       throw new LanguageServiceError("invalid_position", "Request range is outside the document");
     }
     await this.flushChange(instance, shadow);
@@ -273,7 +296,11 @@ export class LanguageServiceHost {
 
   async closeConnection(connectionId: string): Promise<void> {
     const opening = this.openingConnections.get(connectionId);
-    if (opening) opening.cancelled = true;
+    if (opening) {
+      opening.cancelled = true;
+      // The open settles later; its path is free for another tab now.
+      if (opening.leaseKey && this.leases.get(opening.leaseKey) === connectionId) this.leases.delete(opening.leaseKey);
+    }
     const found = this.findDocument(connectionId);
     if (!found) return;
     const { instance, shadow } = found;
@@ -291,7 +318,12 @@ export class LanguageServiceHost {
     try {
       await instance.service?.closeDocument(connectionId, shadow.uri);
     } finally {
-      this.scheduleIdleClose(instance);
+      // A failed service never restarts, so it goes with its last document.
+      if (instance.terminalFailure && instance.documents.size === 0 && instance.pendingDocuments === 0) {
+        await this.disposeInstance(instance);
+      } else {
+        this.scheduleIdleClose(instance);
+      }
     }
   }
 
@@ -527,14 +559,6 @@ export class LanguageServiceHost {
     return found;
   }
 
-  private enforceProcessLimits(workspaceId: string): void {
-    if (this.instances.size >= this.limits.maxProcesses
-      || [...this.instances.values()].filter((instance) => instance.workspaceId === workspaceId).length
-        >= this.limits.maxProcessesPerWorkspace) {
-      throw new LanguageServiceError("process_limit", "Language-service process limit reached");
-    }
-  }
-
   private nextLspVersion(workspaceId: string, relativePath: string): number {
     const key = `${workspaceId}\0${relativePath}`;
     const version = (this.lspVersions.get(key) ?? 0) + 1;
@@ -545,6 +569,7 @@ export class LanguageServiceHost {
   private scheduleIdleClose(instance: ServiceInstance): void {
     if (instance.documents.size > 0 || instance.pendingDocuments > 0
       || instance.outstanding.size > 0 || instance.idleTimer) return;
+    instance.idleSince = Date.now();
     instance.idleTimer = setTimeout(() => { void this.disposeInstance(instance); }, this.limits.idleTimeoutMs);
     instance.idleTimer.unref?.();
   }
@@ -557,7 +582,13 @@ export class LanguageServiceHost {
     ));
     instance.service = undefined;
     instance.startingService = undefined;
-    await Promise.all([...services].map((service) => service.close({ force })));
+    const closed = Promise.all([...services].map((service) => service.close({ force }))).then(() => undefined);
+    this.closingInstances.set(instance, closed);
+    try {
+      await closed;
+    } finally {
+      this.closingInstances.delete(instance);
+    }
   }
 
   private assertOpening(opening: { cancelled: boolean }): void {

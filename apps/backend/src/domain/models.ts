@@ -350,7 +350,7 @@ export interface WorkspaceFileIndexSnapshot {
 }
 
 // One literal-substring hit inside a workspace file. Line and column are both
-// 1-indexed (Monaco convention); `column` and `length` are UTF-16 code-unit
+// 1-indexed (the editor convention); `column` and `length` are UTF-16 code-unit
 // offsets into the matched line.
 export interface WorkspaceSearchMatch {
   line: number;

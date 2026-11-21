@@ -1,0 +1,22 @@
+{
+  "protocolVersion": 1,
+  "services": [
+    {
+      "id": "sourcekit-lsp",
+      "displayName": "SourceKit-LSP",
+      "configured": true,
+      "enabled": true,
+      "ready": true,
+      "languageIds": [
+        "swift"
+      ],
+      "featureKinds": [
+        "completion",
+        "hover",
+        "definition",
+        "document_symbols",
+        "semantic_tokens"
+      ]
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 import Foundation
 
 /// One literal-substring hit inside a workspace file. `line`, `column`, and
-/// `previewColumn` are all 1-indexed (Monaco convention), and `column` and
+/// `previewColumn` are all 1-indexed, and `column` and
 /// `length` are UTF-16 code-unit offsets. Navigate with `line`/`column` against
 /// the file itself; highlight with `previewColumn`/`length` against `preview`,
 /// which is the matched line capped at 200 characters centred on the match, so

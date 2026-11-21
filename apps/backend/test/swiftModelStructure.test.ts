@@ -292,7 +292,7 @@ describe("Swift model structure", () => {
     const appAction = await readFile(resolve(visionOSRoot, "State/AppStore/AppAction.swift"), "utf8");
     const settingsSelection = await readFile(resolve(visionOSRoot, "State/Coding/CodingAgentSettingsSelection.swift"), "utf8");
     const backendSetting = await readFile(resolve(visionOSRoot, "State/BackendSettings/ManagedBackendSettingDescriptor.swift"), "utf8");
-    const editorDiff = await readFile(resolve(visionOSRoot, "State/Editor/GitLineDiff.swift"), "utf8");
+    const editorDiff = await readFile(resolve(visionOSRoot, "State/Editor/Git/GitLineDiff.swift"), "utf8");
     const questionRequestState = await readFile(resolve(visionOSRoot, "State/Coding/CodingQuestionRequestState.swift"), "utf8");
 
     expect(transcriptMessage).toContain("struct CodingTranscriptMessage");
@@ -314,7 +314,7 @@ describe("Swift model structure", () => {
    * kind added to only one of them would compile and emit an inconsistent pair.
    */
   test.skipIf(!visionOSTreePresent)("shares one change-kind enum between both editor diff payloads", async () => {
-    const editorRoot = resolve(visionOSRoot, "State/Editor");
+    const editorRoot = resolve(visionOSRoot, "State/Editor/Git");
     const changeKind = await readFile(resolve(editorRoot, "GitDiffChangeKind.swift"), "utf8");
     const range = await readFile(resolve(editorRoot, "GitLineDiffRange.swift"), "utf8");
     const hunk = await readFile(resolve(editorRoot, "GitDiffHunk.swift"), "utf8");

@@ -99,18 +99,69 @@ final class EditorLanguageServiceContractTests: XCTestCase {
         XCTAssertFalse(hoverTruncated)
     }
 
-    func testUnknownFrameAndFeatureKindsAreRejected() {
-        XCTAssertThrowsError(try JSONDecoder().decode(
-            LanguageServiceServerFrame.self,
-            from: Data("{\"type\":\"native_lsp_packet\"}".utf8)
-        ))
-        XCTAssertThrowsError(try JSONDecoder().decode(
-            LanguageServiceServerFrame.self,
-            from: Data("""
+    // MARK: Tolerant server frames (D1)
+
+    private func serverFrame(_ json: String) throws -> LanguageServiceServerFrame {
+        try JSONDecoder().decode(LanguageServiceServerFrame.self, from: Data(json.utf8))
+    }
+
+    func testAnUnknownFrameTypeDecodesAsUnknown() throws {
+        XCTAssertEqual(try serverFrame("{\"type\":\"native_lsp_packet\"}"), .unknown(type: "native_lsp_packet"))
+    }
+
+    func testUnknownFeatureKindsAreDropped() throws {
+        let frame = try serverFrame("""
+            {"type":"status","protocolVersion":1,"clientVersion":2,
+             "service":{"id":"sourcekit-lsp","displayName":"SourceKit-LSP"},
+             "readiness":"ready","featureKinds":["hover","rename","completion"]}
+            """)
+        guard case .status(let status) = frame else { return XCTFail("expected a status frame") }
+        XCTAssertEqual(status.featureKinds, [.hover, .completion])
+        let descriptor = try JSONDecoder().decode(LanguageServiceDescriptor.self, from: Data("""
+            {"id":"x","displayName":"X","configured":true,"enabled":true,"languageIds":["swift"],
+             "featureKinds":["format","hover"]}
+            """.utf8))
+        XCTAssertEqual(descriptor.featureKinds, [.hover])
+    }
+
+    func testAnUnknownErrorCodeDecodesAsServerFailed() throws {
+        XCTAssertEqual(
+            try serverFrame("{\"type\":\"error\",\"code\":\"quota_exceeded\",\"message\":\"No.\"}"),
+            .error(code: .serverFailed, message: "No.", requestId: nil)
+        )
+    }
+
+    func testAnUnknownCompletionKindDecodesAsOther() throws {
+        let kind = try JSONDecoder().decode(LanguageServiceCompletionKind.self, from: Data("\"snippet_v2\"".utf8))
+        XCTAssertEqual(kind, .other)
+    }
+
+    func testAnUnknownReadinessDecodesAsFailed() throws {
+        let frame = try serverFrame("""
+            {"type":"status","protocolVersion":1,"clientVersion":2,
+             "service":{"id":"x","displayName":"X"},"readiness":"warming","featureKinds":[]}
+            """)
+        guard case .status(let status) = frame else { return XCTFail("expected a status frame") }
+        XCTAssertEqual(status.readiness, .failed)
+    }
+
+    func testAStatusAtAnotherProtocolVersionDecodesLeniently() throws {
+        let frame = try serverFrame("""
+            {"type":"status","protocolVersion":2,"clientVersion":3,"service":{"name":"renamed"},
+             "readiness":{"state":"ready"},"featureKinds":"all"}
+            """)
+        guard case .status(let status) = frame else { return XCTFail("expected a status frame") }
+        XCTAssertEqual(status.protocolVersion, 2)
+        XCTAssertEqual(status.clientVersion, 3)
+        XCTAssertEqual(status.readiness, .failed)
+        XCTAssertEqual(status.featureKinds, [])
+    }
+
+    func testAnUnknownResultKindStillFailsItsResponse() {
+        XCTAssertThrowsError(try serverFrame("""
             {"type":"response","requestId":"raw","clientVersion":1,
              "result":{"kind":"workspace/executeCommand","truncated":false}}
-            """.utf8)
-        ))
+            """))
     }
 
     func testEndpointPreservesBasePathAndAuthenticatesCatalogAndSocket() async throws {

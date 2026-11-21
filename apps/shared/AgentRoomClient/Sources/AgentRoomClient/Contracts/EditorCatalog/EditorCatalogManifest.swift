@@ -5,6 +5,7 @@ import Foundation
 /// per-asset `sha256` values to fetch only what changed into a content-addressed
 /// cache. The inline maps (`languageMap`, `themes`, `textMateThemes`) reproduce the
 /// bundled `EditorLanguages.json` / `EditorThemes.json` / `EditorTextMateThemes.json`.
+/// Older backends also send an `engine` object naming an Oniguruma wasm; it is ignored.
 public struct EditorCatalogManifest: Codable, Hashable, Sendable {
     public var schemaVersion: Int
     public var version: String
@@ -13,7 +14,6 @@ public struct EditorCatalogManifest: Codable, Hashable, Sendable {
     public var scopeGrammars: [EditorCatalogScopeGrammar]
     public var themes: JSONValue
     public var textMateThemes: JSONValue
-    public var engine: EditorCatalogEngine
 
     public init(
         schemaVersion: Int = 1,
@@ -22,8 +22,7 @@ public struct EditorCatalogManifest: Codable, Hashable, Sendable {
         grammars: [EditorCatalogGrammar],
         scopeGrammars: [EditorCatalogScopeGrammar] = [],
         themes: JSONValue,
-        textMateThemes: JSONValue,
-        engine: EditorCatalogEngine
+        textMateThemes: JSONValue
     ) {
         self.schemaVersion = schemaVersion
         self.version = version
@@ -32,11 +31,10 @@ public struct EditorCatalogManifest: Codable, Hashable, Sendable {
         self.scopeGrammars = scopeGrammars
         self.themes = themes
         self.textMateThemes = textMateThemes
-        self.engine = engine
     }
 
     private enum CodingKeys: String, CodingKey {
-        case schemaVersion, version, languageMap, grammars, scopeGrammars, themes, textMateThemes, engine
+        case schemaVersion, version, languageMap, grammars, scopeGrammars, themes, textMateThemes
     }
 
     public init(from decoder: any Decoder) throws {
@@ -48,6 +46,5 @@ public struct EditorCatalogManifest: Codable, Hashable, Sendable {
         scopeGrammars = try container.decodeIfPresent([EditorCatalogScopeGrammar].self, forKey: .scopeGrammars) ?? []
         themes = try container.decode(JSONValue.self, forKey: .themes)
         textMateThemes = try container.decode(JSONValue.self, forKey: .textMateThemes)
-        engine = try container.decode(EditorCatalogEngine.self, forKey: .engine)
     }
 }

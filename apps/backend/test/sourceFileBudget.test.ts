@@ -35,11 +35,15 @@ const budgetRoots: readonly BudgetRoot[] = [
   { path: "apps/shared/AgentRoomClient/Sources", extensions: [".swift"], ceiling: sourceCeiling },
   { path: "apps/visionos/AgentRoom", extensions: [".swift"], ceiling: sourceCeiling },
   { path: "apps/macos/AgentRoomMac", extensions: [".swift"], ceiling: sourceCeiling },
+  { path: "apps/visionos/Packages/CodeEditorCore/Sources", extensions: [".swift"], ceiling: sourceCeiling },
+  { path: "apps/visionos/Packages/TextMateTokenizer/Sources", extensions: [".swift"], ceiling: sourceCeiling },
   { path: "apps/backend/test", extensions: [".ts"], ceiling: testCeiling },
   { path: "apps/shared/AgentRoomClient/Tests", extensions: [".swift"], ceiling: testCeiling },
   { path: "apps/visionos/AgentRoomTests", extensions: [".swift"], ceiling: testCeiling },
   { path: "apps/visionos/AgentRoomUITests", extensions: [".swift"], ceiling: testCeiling },
-  { path: "apps/macos/AgentRoomMacTests", extensions: [".swift"], ceiling: testCeiling }
+  { path: "apps/macos/AgentRoomMacTests", extensions: [".swift"], ceiling: testCeiling },
+  { path: "apps/visionos/Packages/CodeEditorCore/Tests", extensions: [".swift"], ceiling: testCeiling },
+  { path: "apps/visionos/Packages/TextMateTokenizer/Tests", extensions: [".swift"], ceiling: testCeiling }
 ];
 
 /**

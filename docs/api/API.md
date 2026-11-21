@@ -514,8 +514,8 @@ offers no sketch tools now, such as Codex on the `exec` protocol, has no
 ## Editor Language Catalog
 
 These routes let the visionOS editor source its syntax-highlighting assets
-(VS Code-grade TextMate grammars, themes, language configurations, and the
-Oniguruma WASM) from the backend, so new or updated languages ship in a Mac
+(VS Code-grade TextMate grammars, themes, and language configurations) from the
+backend, so new or updated languages ship in a Mac
 release without a visionOS update. The assets are **app/global catalog data, not workspace files**; these
 routes never touch a registered workspace or the workspace file API. Both reads
 (`GET /api/editor/catalog` and `/asset`) require the bearer token when
@@ -527,12 +527,18 @@ time it connects.
 
 `GET /api/editor/catalog` returns a versioned manifest. Small assets (the
 language map, themes, scope themes, and per-language configurations) are inlined;
-large assets (grammars and the Oniguruma WASM) are referenced by content hash and
-fetched separately. `version` is an aggregate content hash, so it changes only
+large assets (grammars) are referenced by content hash and fetched separately. `version` is an aggregate content hash, so it changes only
 when an asset changes, driving the client's incremental, content-addressed cache.
+The response carries `ETag: "<version>"`. A request whose `If-None-Match` names
+that tag gets `304 Not Modified` with no body, so a client that already holds the
+catalog downloads nothing. The backend serializes the manifest once per loaded
+catalog.
 `schemaVersion` is independent from that hash; absence means schema 1 for an old
 server, while schema 2 admits dependent scopes, injections, embedded-language
-mappings, and grammar provenance.
+mappings, and grammar provenance. Backends before November 2026 also sent an
+`engine.onigWasm` reference to an Oniguruma WASM. Current clients ignore it.
+visionOS builds that still use the web editor require it, so against a current
+backend they reject the manifest and keep their bundled assets.
 
 At schema 2 a grammar entry carries what the editor page needs beyond the
 grammar's own bytes. `injectionScopes` names the grammars injected into that root
@@ -600,18 +606,17 @@ has when it loads.
       }
     ],
     "themes": { "AgentRoom-Light": { }, "AgentRoom-Dark": { } },
-    "textMateThemes": { "AgentRoom-Light": { }, "AgentRoom-Dark": { } },
-    "engine": { "onigWasm": { "path": "vs-textmate/onig.wasm", "sha256": "...", "bytes": 473151 } }
+    "textMateThemes": { "AgentRoom-Light": { }, "AgentRoom-Dark": { } }
   }
 }
 ```
 
 `GET /api/editor/catalog/asset?path=grammars/swift.tmLanguage.json` returns one
-referenced blob as raw bytes with the matching `Content-Type` (`application/json`
-or `application/wasm`) and `Cache-Control: no-store`. The path is bounded to the
+referenced blob as raw bytes with `Content-Type: application/json` and
+`Cache-Control: no-store`. The path is bounded to the
 curated asset directory exactly like the workspace read routes (lexical
 normalization rejecting `..`/absolute/NUL, realpath containment, symlink-leaf
-refusal for every path component) and is additionally restricted to a **`.json`/`.wasm` extension
+refusal for every path component) and is additionally restricted to a **`.json` extension
 allowlist** and to **paths the manifest references** — the route never serves
 executable code (`.js`) or unreferenced files. Status codes: `400` for a
 malformed or missing `path`, `401` when `AUTH_TOKEN` is configured and the bearer
@@ -622,14 +627,13 @@ snapshot under the documented catalog bounds and pins the accepted generation's
 bytes in memory, so later disk changes cannot make a manifest disagree with a blob.
 Both theme maps must define `AgentRoom-Light` and `AgentRoom-Dark`, the names every
 client resolves; a catalog missing either is rejected whole. A map holds at most 64
-themes, and each key is a theme id of letters, digits and hyphens, because the
-editor passes it to Monaco's `defineTheme`, which refuses any other name. A
+themes, and each key is a theme id of letters, digits and hyphens, because older
+visionOS builds hand it to a web editor that refuses any other name. A
 TextMate theme's optional `name` is its display label, such as `Catppuccin Frappé`.
-A base theme rule whose `token` is the empty string styles default text, as Monaco
-defines it. A base theme's optional `semanticHighlighting` is `true` when language-server
+A base theme rule whose `token` is the empty string styles default text. A base theme's optional `semanticHighlighting` is `true` when language-server
 semantic tokens may recolor it. Clients treat an absent flag as `false`, as VS
 Code reads a theme. Rules whose `token` starts with `semantic.` style semantic
-tokens; the rest style Monarch tokens. Clients offer a theme only when it is in
+tokens; the rest style named tokens. Clients offer a theme only when it is in
 both maps.
 
 ## Editor Language Services
@@ -784,6 +788,15 @@ precede edits queued during startup or replay; diagnostics and feature results
 apply only to their exact document version. Positions are zero-based UTF-16 code units
 and ranges are half-open.
 
+The backend validates client frames strictly. Clients decode server frames
+tolerantly, so a newer backend can add values without breaking an older
+client: an unknown frame `type` is ignored without closing the socket, an
+unknown feature kind drops out of a `featureKinds` list, an unknown error code
+reads as `server_failed`, an unknown completion kind as `other`, and an unknown
+readiness as `failed`. A client reads a status frame's `protocolVersion` first;
+at a version it does not speak, it decodes the rest leniently and reports that
+the protocol changed. An unknown result kind still fails its response.
+
 The backend realpath-bounds the regular, non-secret, non-symlink document, walks
 ancestors no higher than its registered workspace, and selects the nearest
 descriptor-owned project marker. Same-directory marker priority breaks a tie;
@@ -808,7 +821,11 @@ frame, 4 MiB queued stdin per child including active writes and framing bytes,
 inbound-operation and send queues, and 16 outstanding requests per socket/64 per process. Initialize,
 feature, and shutdown deadlines are 20 s/10 s/3 s; changes coalesce for 150 ms;
 idle children close after 10 minutes; at most three crash restarts occur in five
-minutes. Replay uses the latest in-memory draft and a new LSP version—it never
+minutes. A child that is still closing counts against the process caps: at a cap
+the host closes the least recently used idle instance, waits for its child to
+exit (up to the 3 s shutdown deadline), then starts the new one, and answers
+`process_limit` only when no instance is idle or closing. An instance past its
+restart budget closes with its last document. Replay uses the latest in-memory draft and a new LSP version—it never
 rereads an unsaved buffer from disk.
 
 Normalized results cap diagnostics/completions/definitions at 500/200/20,
@@ -1054,8 +1071,8 @@ scanned**.
 }
 ```
 
-`line`, `column`, and `previewColumn` are all 1-indexed (the Monaco convention
-the editor clients already use), and `column`/`length` are UTF-16 code-unit
+`line`, `column`, and `previewColumn` are all 1-indexed (the convention the
+editor clients use), and `column`/`length` are UTF-16 code-unit
 offsets into the matched line. `preview` is the matched line capped at 200
 characters centred on the match, so a minified or generated file cannot return a
 megabyte-long line, and `previewColumn` is where the match sits *inside*

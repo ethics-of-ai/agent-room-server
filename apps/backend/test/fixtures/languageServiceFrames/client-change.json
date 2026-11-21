@@ -1,0 +1,5 @@
+{
+  "type": "change",
+  "clientVersion": 2,
+  "text": "let value = 2\n"
+}

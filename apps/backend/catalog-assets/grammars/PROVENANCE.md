@@ -86,6 +86,32 @@ pinned ref, validated as JSON data, and never executed. License texts are in
 | `markdown-vue.tmLanguage.json` | `markdown.vue.codeblock` | injection into `text.html.markdown` | `vuejs/language-tools@v3.3.11` `extensions/vscode/syntaxes/markdown-vue.json` | MIT (`LICENSES/vue.txt`) |
 | `mdx-vue.tmLanguage.json` | `mdx.vue.codeblock` | injection into `source.mdx` | `vuejs/language-tools@v3.3.11` `extensions/vscode/syntaxes/mdx-vue.json` | MIT (`LICENSES/vue.txt`) |
 | `mdx.tmLanguage.json` | `source.mdx` | language `mdx`; hosts `mdx.vue.codeblock` | `shikijs/textmate-grammars-themes@9cb89363457c4009bbacb5208198112901b63b10` `packages/tm-grammars/grammars/mdx.json` | MIT (`LICENSES/mdx.txt`) |
+| `kotlin.tmLanguage.json` | `source.kotlin` | language `kotlin` | `fwcd/vscode-kotlin@626e20d5c51a4379c4c0ee293aa89e58b5232aec` `syntaxes/kotlin.tmLanguage.json` | MIT (`LICENSES/vscode-kotlin.txt`) |
+| `scala.tmLanguage.json` | `source.scala` | language `scala` | `scala/vscode-scala-syntax@672fa16c64e12b2cc8b98da011411463968de727` `syntaxes/Scala.tmLanguage.json` | MIT (`LICENSES/vscode-scala-syntax.txt`) |
+| `elixir.tmLanguage.json` | `source.elixir` | language `elixir` | `shikijs/textmate-grammars-themes@8f1828ebccc57930cf0adde9b35ae929584fe191` `packages/tm-grammars/grammars/elixir.json` | Apache-2.0 (`LICENSES/elixir-tmbundle.txt`) |
+| `graphql.tmLanguage.json` | `source.graphql` | language `graphql` | `prisma-labs/vscode-graphql@4569aef2364b42b6acd8188e4a6ca9b0ba3c6a1d` `grammars/graphql.json` | MIT (`LICENSES/vscode-graphql.txt`) |
+| `proto.tmLanguage.json` | `source.proto` | language `proto` | `zxh0/vscode-proto3@274be763ecae7055505354b44f4892a2669e1da8` `syntaxes/proto3.tmLanguage.json` | MIT (`LICENSES/vscode-proto3.txt`) |
+| `hcl.tmLanguage.json` | `source.hcl` | language `hcl` | `hashicorp/syntax@2ec7cd10c9d6134e836bf85eb0f5aa010512bff4` `syntaxes/hcl.tmGrammar.json` | MPL-2.0 (`LICENSES/hashicorp-syntax.txt`) |
+| `apex.tmLanguage.json` | `source.apex` | language `apex` | `shikijs/textmate-grammars-themes@8f1828ebccc57930cf0adde9b35ae929584fe191` `packages/tm-grammars/grammars/apex.json` | BSD-3-Clause (`LICENSES/apex-tmlanguage.txt`) |
+| `azcli.tmLanguage.json` | `source.azcli` | language `azcli` | `microsoft/vscode-azurecli@445979fd5a17dcfad1448a48c7f22b7803819ac4` `syntaxes/azcli.tmLanguage.json` | MIT (`LICENSES/vscode-azurecli.txt`) |
+| `bicep.tmLanguage.json` | `source.bicep` | language `bicep` | `shikijs/textmate-grammars-themes@8f1828ebccc57930cf0adde9b35ae929584fe191` `packages/tm-grammars/grammars/bicep.json` | MIT (`LICENSES/bicep.txt`) |
+| `cameligo.tmLanguage.json` | `source.mligo` | language `cameligo` | `ligolang/ligo@98081a730e3dc438790221c5190b11fb4ffc8f08` `tools/vscode/syntaxes/mligo.tmLanguage.json` | MIT (`LICENSES/ligo.txt`) |
+| `cypher.tmLanguage.json` | `source.cypher` | language `cypher` | `shikijs/textmate-grammars-themes@8f1828ebccc57930cf0adde9b35ae929584fe191` `packages/tm-grammars/grammars/cypher.json` | MIT (`LICENSES/neo4j-vscode.txt`) |
+| `ecl.tmLanguage.json` | `source.ecl` | language `ecl` | `hpcc-systems/ecl-tmLanguage@f4ee3a872123377ec2e3d688eae7de3e1c4273d2` `syntaxes/ecl.tmLanguage.json` | Apache-2.0 (`LICENSES/ecl-tmlanguage.txt`) |
+| `freemarker2.tmLanguage.json` | `text.html.ftl` | language `freemarker2` | `Toivon1/freemarker-vscode-formatter@1258d612b00fbe6aec54a4b8451d6ec8c448e56d` `syntaxes/ftl.tmLanguage.json` | MIT (`LICENSES/freemarker-vscode-formatter.txt`) |
+| `liquid.tmLanguage.json` | `text.html.liquid` | language `liquid` | `Shopify/liquid-tm-grammar@099adcf0d4beacd078a22432eaeab08d6f1e6da5` `grammars/liquid.tmLanguage.json` | MIT (`LICENSES/liquid-tm-grammar.txt`) |
+| `pascal.tmLanguage.json` | `source.pascal` | language `pascal` | `shikijs/textmate-grammars-themes@8f1828ebccc57930cf0adde9b35ae929584fe191` `packages/tm-grammars/grammars/pascal.json` | MIT (`LICENSES/vscode-language-pascal.txt`) |
+| `pascaligo.tmLanguage.json` | `source.ligo` | language `pascaligo` | `ligolang/ligo@dc8de0430acfd4a5fe216e78d8b5f33cf6ad89b4` `tools/vscode/syntaxes/ligo.tmLanguage.json` | MIT (`LICENSES/ligo-pascaligo.txt`) |
+| `powerquery.tmLanguage.json` | `source.powerquery` | language `powerquery` | `microsoft/powerquery-language@eed9810b5f78dfb63319bdbce80bca50419dfa50` `PowerQuery.tmLanguage.json` | MIT (`LICENSES/powerquery-language.txt`) |
+| `qsharp.tmLanguage.json` | `source.qsharp` | language `qsharp` | `microsoft/qsharp@0eb69e16e614597e1aa2a2d154b8d5bf1ef71beb` `source/vscode/syntaxes/qsharp.tmLanguage.json` | MIT (`LICENSES/qsharp.txt`) |
+| `scheme.tmLanguage.json` | `source.scheme` | language `scheme` | `shikijs/textmate-grammars-themes@8f1828ebccc57930cf0adde9b35ae929584fe191` `packages/tm-grammars/grammars/scheme.json` | MIT (`LICENSES/vscode-scheme.txt`) |
+| `sol.tmLanguage.json` | `source.solidity` | language `sol` | `juanfranblanco/vscode-solidity@54ae302551a095e3f34371bb15f654f574e10fac` `syntaxes/solidity.json` | MIT (`LICENSES/vscode-solidity.txt`) |
+| `systemverilog.tmLanguage.json` | `source.systemverilog` | language `systemverilog` | `mshr-h/vscode-verilog-hdl-support@e6a5a2b76055dd7acbdc7420060e0314cb86e8dd` `syntaxes/systemverilog.tmLanguage.json` | MIT (`LICENSES/vscode-verilog-hdl-support.txt`) |
+| `verilog.tmLanguage.json` | `source.verilog` | language `verilog` | `mshr-h/vscode-verilog-hdl-support@e6a5a2b76055dd7acbdc7420060e0314cb86e8dd` `syntaxes/verilog.tmLanguage.json` | MIT (`LICENSES/vscode-verilog-hdl-support.txt`) |
+| `tcl.tmLanguage.json` | `source.tcl` | language `tcl` | `mshr-h/vscode-verilog-hdl-support@e6a5a2b76055dd7acbdc7420060e0314cb86e8dd` `syntaxes/tcl.tmlanguage.json` | MIT (`LICENSES/vscode-verilog-hdl-support.txt`) |
+| `twig.tmLanguage.json` | `text.html.twig` | language `twig` | `shikijs/textmate-grammars-themes@8f1828ebccc57930cf0adde9b35ae929584fe191` `packages/tm-grammars/grammars/twig.json` | MIT (`LICENSES/vscode-twig-language-2.txt`) |
+| `typespec.tmLanguage.json` | `source.tsp` | language `typespec` | `microsoft/typespec@8e16f8cfffd431f2a04647f8f98bbc98e8f6fcd0` `grammars/typespec.json` | MIT (`LICENSES/typespec.txt`) |
+| `wgsl.tmLanguage.json` | `source.wgsl` | language `wgsl` | `PolyMeilex/vscode-wgsl@04222c48533ca541d6dc97043ea096471517e079` `syntaxes/wgsl.tmLanguage.json` | MIT (`LICENSES/vscode-wgsl.txt`) |
 
 ## Licenses
 
@@ -95,6 +121,30 @@ pinned ref, validated as JSON data, and never executed. License texts are in
 | `LICENSES/vue.txt` | MIT | `vuejs/language-tools@v3.3.11` `LICENSE` |
 | `LICENSES/mdx.txt` | MIT | `wooorm/markdown-tm-language@c78b1e5df644d24fa76716bbe26f4b48a6fc1610` `license` |
 | `LICENSES/mdx-analyzer.txt` | MIT | `mdx-js/mdx-analyzer@vscode-mdx@1.8.14` `LICENSE` |
+| `LICENSES/vscode-kotlin.txt` | MIT | `fwcd/vscode-kotlin@626e20d5c51a4379c4c0ee293aa89e58b5232aec` `LICENSE` |
+| `LICENSES/vscode-scala-syntax.txt` | MIT | `scala/vscode-scala-syntax@672fa16c64e12b2cc8b98da011411463968de727` `LICENSE.md` |
+| `LICENSES/elixir-tmbundle.txt` | Apache-2.0 | `elixir-editors/elixir-tmbundle@43c8cd957d5ac6e1abbd8730fc7a08c81a6e76c9` `LICENSE` |
+| `LICENSES/vscode-graphql.txt` | MIT | `prisma-labs/vscode-graphql@4569aef2364b42b6acd8188e4a6ca9b0ba3c6a1d` `LICENSE` |
+| `LICENSES/vscode-proto3.txt` | MIT | `zxh0/vscode-proto3@274be763ecae7055505354b44f4892a2669e1da8` `LICENSE.txt` |
+| `LICENSES/hashicorp-syntax.txt` | MPL-2.0 | `hashicorp/syntax@2ec7cd10c9d6134e836bf85eb0f5aa010512bff4` `LICENSE` |
+| `LICENSES/apex-tmlanguage.txt` | BSD-3-Clause | `forcedotcom/apex-tmLanguage@611becc66c4553876ac6fd0287f57135581e2e59` `LICENSE` |
+| `LICENSES/vscode-azurecli.txt` | MIT | `microsoft/vscode-azurecli@445979fd5a17dcfad1448a48c7f22b7803819ac4` `LICENSE` |
+| `LICENSES/bicep.txt` | MIT | `Azure/bicep@6252abb94141fc6e774a53652404be30f1cb9000` `LICENSE` |
+| `LICENSES/ligo.txt` | MIT | `ligolang/ligo@98081a730e3dc438790221c5190b11fb4ffc8f08` `LICENSE.md` |
+| `LICENSES/neo4j-vscode.txt` | MIT | `adam-cowley/neo4j-vscode@ad90d275ac76c740018e78f78722343f730270e0` `LICENSE` |
+| `LICENSES/ecl-tmlanguage.txt` | Apache-2.0 | `hpcc-systems/ecl-tmLanguage@f4ee3a872123377ec2e3d688eae7de3e1c4273d2` `LICENSE` |
+| `LICENSES/freemarker-vscode-formatter.txt` | MIT | `Toivon1/freemarker-vscode-formatter@1258d612b00fbe6aec54a4b8451d6ec8c448e56d` `LICENSE` |
+| `LICENSES/liquid-tm-grammar.txt` | MIT | `Shopify/liquid-tm-grammar@099adcf0d4beacd078a22432eaeab08d6f1e6da5` `LICENSE.md` |
+| `LICENSES/vscode-language-pascal.txt` | MIT | `alefragnani/vscode-language-pascal@f2d6345bd9fe83932f4d04fcacf98ce7d74b8034` `LICENSE.md` |
+| `LICENSES/ligo-pascaligo.txt` | MIT | `ligolang/ligo@dc8de0430acfd4a5fe216e78d8b5f33cf6ad89b4` `LICENSE.md` |
+| `LICENSES/powerquery-language.txt` | MIT | `microsoft/powerquery-language@eed9810b5f78dfb63319bdbce80bca50419dfa50` `LICENSE` |
+| `LICENSES/qsharp.txt` | MIT | `microsoft/qsharp@0eb69e16e614597e1aa2a2d154b8d5bf1ef71beb` `LICENSE.txt` |
+| `LICENSES/vscode-scheme.txt` | MIT | `sjhuangx/vscode-scheme@4e21683666e1e2edfa21d040ecd427f628e7b5ff` `LICENSE.md` |
+| `LICENSES/vscode-solidity.txt` | MIT | `juanfranblanco/vscode-solidity@54ae302551a095e3f34371bb15f654f574e10fac` `License.txt` |
+| `LICENSES/vscode-verilog-hdl-support.txt` | MIT | `mshr-h/vscode-verilog-hdl-support@e6a5a2b76055dd7acbdc7420060e0314cb86e8dd` `LICENSE` |
+| `LICENSES/vscode-twig-language-2.txt` | MIT | `mblode/vscode-twig-language-2@73f4e2729ce5f490e294dd158c82c22a35cf96de` `LICENSE.md` |
+| `LICENSES/typespec.txt` | MIT | `microsoft/typespec@8e16f8cfffd431f2a04647f8f98bbc98e8f6fcd0` `LICENSE` |
+| `LICENSES/vscode-wgsl.txt` | MIT | `PolyMeilex/vscode-wgsl@04222c48533ca541d6dc97043ea096471517e079` `LICENSE` |
 
 ## Language configurations
 
@@ -157,6 +207,24 @@ pinned ref, validated as JSON data, and never executed. License texts are in
 | `xsl.json` | `xsl` | `github.com/microsoft/vscode@1.125.0/extensions/xml/xsl.language-configuration.json` | MIT (`LICENSES/vscode.txt`) |
 | `vue.json` | `vue` | `github.com/vuejs/language-tools@v3.3.11/extensions/vscode/languages/vue-language-configuration.json` | MIT (`LICENSES/vue.txt`) |
 | `mdx.json` | `mdx` | `github.com/mdx-js/mdx-analyzer@vscode-mdx@1.8.14/packages/vscode-mdx/language-configuration.json` | MIT (`LICENSES/mdx-analyzer.txt`) |
+| `kotlin.json` | `kotlin` | `github.com/fwcd/vscode-kotlin@626e20d5c51a4379c4c0ee293aa89e58b5232aec/language-configuration.json` | MIT (`LICENSES/vscode-kotlin.txt`) |
+| `scala.json` | `scala` | `github.com/scala/vscode-scala-syntax@672fa16c64e12b2cc8b98da011411463968de727/language-configuration.json` | MIT (`LICENSES/vscode-scala-syntax.txt`) |
+| `graphql.json` | `graphql` | `github.com/prisma-labs/vscode-graphql@4569aef2364b42b6acd8188e4a6ca9b0ba3c6a1d/language/language-configuration.json` | MIT (`LICENSES/vscode-graphql.txt`) |
+| `azcli.json` | `azcli` | `github.com/microsoft/vscode-azurecli@445979fd5a17dcfad1448a48c7f22b7803819ac4/language-configuration.json` | MIT (`LICENSES/vscode-azurecli.txt`) |
+| `bicep.json` | `bicep` | `github.com/Azure/bicep@6252abb94141fc6e774a53652404be30f1cb9000/src/textmate/language-configuration.json` | MIT (`LICENSES/bicep.txt`) |
+| `cameligo.json` | `cameligo` | `github.com/ligolang/ligo@98081a730e3dc438790221c5190b11fb4ffc8f08/tools/vscode/syntaxes/mligo.configuration.json` | MIT (`LICENSES/ligo.txt`) |
+| `cypher.json` | `cypher` | `github.com/adam-cowley/neo4j-vscode@ad90d275ac76c740018e78f78722343f730270e0/cypher/cypher.configuration.json` | MIT (`LICENSES/neo4j-vscode.txt`) |
+| `ecl.json` | `ecl` | `github.com/hpcc-systems/ecl-tmLanguage@f4ee3a872123377ec2e3d688eae7de3e1c4273d2/ecl.configuration.json` | Apache-2.0 (`LICENSES/ecl-tmlanguage.txt`) |
+| `pascal.json` | `pascal` | `github.com/alefragnani/vscode-language-pascal@f2d6345bd9fe83932f4d04fcacf98ce7d74b8034/pascal.configuration.json` | MIT (`LICENSES/vscode-language-pascal.txt`) |
+| `pascaligo.json` | `pascaligo` | `github.com/ligolang/ligo@dc8de0430acfd4a5fe216e78d8b5f33cf6ad89b4/tools/vscode/syntaxes/ligo.configuration.json` | MIT (`LICENSES/ligo-pascaligo.txt`) |
+| `qsharp.json` | `qsharp` | `github.com/microsoft/qsharp@0eb69e16e614597e1aa2a2d154b8d5bf1ef71beb/source/vscode/language-configuration.json` | MIT (`LICENSES/qsharp.txt`) |
+| `scheme.json` | `scheme` | `github.com/sjhuangx/vscode-scheme@4e21683666e1e2edfa21d040ecd427f628e7b5ff/scheme.configuration.json` | MIT (`LICENSES/vscode-scheme.txt`) |
+| `sol.json` | `sol` | `github.com/juanfranblanco/vscode-solidity@54ae302551a095e3f34371bb15f654f574e10fac/solidity.configuration.json` | MIT (`LICENSES/vscode-solidity.txt`) |
+| `systemverilog.json` | `systemverilog` | `github.com/mshr-h/vscode-verilog-hdl-support@e6a5a2b76055dd7acbdc7420060e0314cb86e8dd/configs/systemverilog.configuration.json` | MIT (`LICENSES/vscode-verilog-hdl-support.txt`) |
+| `verilog.json` | `verilog` | `github.com/mshr-h/vscode-verilog-hdl-support@e6a5a2b76055dd7acbdc7420060e0314cb86e8dd/configs/verilog.configuration.json` | MIT (`LICENSES/vscode-verilog-hdl-support.txt`) |
+| `tcl.json` | `tcl` | `github.com/mshr-h/vscode-verilog-hdl-support@e6a5a2b76055dd7acbdc7420060e0314cb86e8dd/configs/tcl.configuration.json` | MIT (`LICENSES/vscode-verilog-hdl-support.txt`) |
+| `twig.json` | `twig` | `github.com/mblode/vscode-twig-language-2@73f4e2729ce5f490e294dd158c82c22a35cf96de/src/languages/twig.configuration.json` | MIT (`LICENSES/vscode-twig-language-2.txt`) |
+| `wgsl.json` | `wgsl` | `github.com/PolyMeilex/vscode-wgsl@04222c48533ca541d6dc97043ea096471517e079/language-configuration.json` | MIT (`LICENSES/vscode-wgsl.txt`) |
 
 ## Embedded scopes without a grammar
 
@@ -168,16 +236,18 @@ that those languages highlight.
 - `source.coffee`: `source.js.regexp`
 - `source.cpp`: `source.arm`, `source.asm`, `source.glsl`, `source.x86`, `source.x86_64`
 - `source.cpp.embedded.macro`: `source.arm`, `source.asm`, `source.glsl`, `source.x86`, `source.x86_64`
+- `source.elixir`: `text.elixir`
+- `source.graphql`: `source.js.jsx`
 - `source.groovy`: `text.html.javadoc`
-- `source.mdx`: `source.c++`, `source.elixir`, `source.elm`, `source.erlang`, `source.gfm`, `source.gitconfig`, `source.graphql`, `source.haskell`, `source.kotlin`, `source.raku`, `source.scala`, `source.toml`, `source.vbnet`, `text.html.asciidoc`, `text.html.markdown.source.gfm.apib`, `text.md`, `text.python.console`, `text.shell-session`, `text.xml.svg`
+- `source.mdx`: `source.c++`, `source.elm`, `source.erlang`, `source.gfm`, `source.gitconfig`, `source.haskell`, `source.raku`, `source.toml`, `source.vbnet`, `text.html.asciidoc`, `text.html.markdown.source.gfm.apib`, `text.md`, `text.python.console`, `text.shell-session`, `text.xml.svg`
 - `source.perl`: `source.postscript`
 - `source.rst`: `source.cmake`, `source.dts`, `source.kconfig`
-- `source.ruby`: `source.graphql`, `source.js.jquery`, `text.haml`, `text.slim`
+- `source.ruby`: `source.js.jquery`, `text.haml`, `text.slim`
 - `source.sassdoc`: `source.html`
-- `text.html.markdown`: `source.abap`, `source.elixir`, `source.erlang`, `source.js.regexp`, `source.json.comments`, `source.json.lines`, `source.scala`, `source.twig`, `source.yang`
+- `text.html.markdown`: `source.abap`, `source.erlang`, `source.js.regexp`, `source.json.comments`, `source.json.lines`, `source.twig`, `source.yang`
 - `text.html.php`: `text.html.php.blade`
-- `text.html.vue`: `source.graphql`, `source.js.jsx`, `source.json.comments`, `source.json5`, `source.postcss`, `source.sass`, `source.stylus`, `source.toml`
+- `text.html.vue`: `source.js.jsx`, `source.json.comments`, `source.json5`, `source.postcss`, `source.sass`, `source.stylus`, `source.toml`
 - `text.pug`: `source.less`, `source.sass`, `source.stylus`
-- `text.tex.latex`: `source.asy`, `source.asymptote`, `source.cpp.embedded.latex`, `source.dot`, `source.gnuplot`, `source.haskell`, `source.scala`, `text.tex.markdown_latex_combined`
+- `text.tex.latex`: `source.asy`, `source.asymptote`, `source.cpp.embedded.latex`, `source.dot`, `source.gnuplot`, `source.haskell`, `text.tex.markdown_latex_combined`
 
-Source table families: `vscode`, `vue`, `mdx`.
+Source table families: `vscode`, `vue`, `mdx`, `vscode-kotlin`, `vscode-scala-syntax`, `elixir-tmbundle`, `vscode-graphql`, `vscode-proto3`, `hashicorp-syntax`, `apex-tmlanguage`, `vscode-azurecli`, `bicep`, `ligo`, `neo4j-vscode`, `ecl-tmlanguage`, `freemarker-vscode-formatter`, `liquid-tm-grammar`, `vscode-language-pascal`, `ligo-pascaligo`, `powerquery-language`, `qsharp`, `vscode-scheme`, `vscode-solidity`, `vscode-verilog-hdl-support`, `vscode-twig-language-2`, `typespec`, `vscode-wgsl`.

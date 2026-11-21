@@ -1,0 +1,30 @@
+{
+  "type": "status",
+  "protocolVersion": 1,
+  "clientVersion": 2,
+  "service": {
+    "id": "sourcekit-lsp",
+    "displayName": "SourceKit-LSP"
+  },
+  "readiness": "ready",
+  "featureKinds": [
+    "completion",
+    "hover",
+    "definition",
+    "document_symbols",
+    "semantic_tokens"
+  ],
+  "project": {
+    "root": "Sources",
+    "marker": "Package.swift"
+  },
+  "semanticTokenLegend": {
+    "tokenTypes": [
+      "function",
+      "variable"
+    ],
+    "tokenModifiers": [
+      "readonly"
+    ]
+  }
+}

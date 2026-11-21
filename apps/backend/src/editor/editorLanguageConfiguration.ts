@@ -10,7 +10,7 @@ const closingPair = z.union([pair, z.object({
 // Unknown fields remain data for future configurations. Validate every field
 // consumed by the bundled converter; the complete JSON also has a depth cap.
 export const editorLanguageConfigurationSchema = z.object({
-  // VS Code's makefile configuration uses the object form, which Monaco 0.55 reads.
+  // VS Code's makefile configuration uses the object form, which the editor reads.
   comments: z.object({
     lineComment: z.union([z.string(), z.object({ comment: z.string(), noIndent: z.boolean().optional() })]).optional(),
     blockComment: pair.optional()

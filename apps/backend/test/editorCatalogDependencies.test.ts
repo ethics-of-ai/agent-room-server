@@ -1,10 +1,11 @@
+import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { collectExternalScopes } from "../src/editor/editorCatalogAssembly";
 import { EditorCatalogStore } from "../src/editor/EditorCatalogStore";
 import { editorCatalogBounds } from "../src/editor/editorCatalogManifest";
-import { catalogAssetsDir, copyCatalog } from "./support/editorCatalogFixtures";
+import { catalogAssetsDir, copyCatalog, repoRoot } from "./support/editorCatalogFixtures";
 
 
 interface GrammarsIndex {
@@ -61,7 +62,8 @@ describe("the committed catalog's dependency records", () => {
     }
     // Fenced-code scopes no grammar supplies stay visible as a count, never silently zero.
     expect(store.unresolvedScopes().length).toBeGreaterThan(0);
-    expect(store.unresolvedScopes()).toContain("source.elixir");
+    expect(store.unresolvedScopes()).toContain("source.erlang");
+    expect(store.unresolvedScopes()).not.toContain("source.elixir");
     expect(store.unresolvedScopes()).not.toContain("source.css");
     expect(store.unresolvedScopes()).not.toContain("source.python");
   });
@@ -78,8 +80,18 @@ describe("the committed catalog's dependency records", () => {
     expect(html.embeddedLanguages).toEqual({ "source.css": "css", "source.js": "javascript" });
     expect(vue.injectionScopes).toContain("vue.sfc.style.variable.injection");
     expect(typescript.injectionScopes).toEqual(["documentation.injection.ts"]);
+    // Each grammar carries its family's terms, and only permissive or file-level terms ship.
+    // The public mirror leaves the sources table out, so there only the term list is checked.
+    const sourcesPath = resolve(repoRoot, "apps/backend/scripts/editor-grammar-sources.json");
+    const sources = existsSync(sourcesPath)
+      ? (JSON.parse(await readFile(sourcesPath, "utf8")) as { families: Array<{ id: string; license: string }> })
+      : undefined;
+    const familyLicense = sources && new Map(sources.families.map((family) => [family.id, family.license]));
     for (const grammar of [...manifest.grammars, ...(manifest.scopeGrammars ?? [])]) {
-      expect(grammar.provenance?.license).toBe("MIT");
+      if (familyLicense) {
+        expect(grammar.provenance?.license, grammar.scopeName).toBe(familyLicense.get(grammar.provenance!.family));
+      }
+      expect(["MIT", "Apache-2.0", "BSD-3-Clause", "MPL-2.0"], grammar.scopeName).toContain(grammar.provenance?.license);
     }
   });
 });

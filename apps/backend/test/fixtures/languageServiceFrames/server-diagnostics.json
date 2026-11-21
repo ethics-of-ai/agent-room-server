@@ -1,0 +1,23 @@
+{
+  "type": "diagnostics",
+  "clientVersion": 2,
+  "diagnostics": [
+    {
+      "range": {
+        "start": {
+          "line": 0,
+          "character": 4
+        },
+        "end": {
+          "line": 0,
+          "character": 9
+        }
+      },
+      "message": "never used",
+      "severity": "warning",
+      "source": "swift",
+      "code": "unused"
+    }
+  ],
+  "truncated": false
+}

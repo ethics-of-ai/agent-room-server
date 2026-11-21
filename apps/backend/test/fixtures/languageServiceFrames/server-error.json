@@ -1,0 +1,5 @@
+{
+  "type": "error",
+  "code": "document_busy",
+  "message": "Document is already open in another editor tab"
+}

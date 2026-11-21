@@ -5,6 +5,8 @@ public enum LanguageServiceServerFrame: Codable, Hashable, Sendable {
     case diagnostics(clientVersion: Int, diagnostics: [LanguageServiceDiagnostic], truncated: Bool)
     case response(requestId: String, clientVersion: Int, result: LanguageServiceFeatureResult)
     case error(code: LanguageServiceErrorCode, message: String, requestId: String?)
+    /// A frame type this client does not know. The socket ignores it.
+    case unknown(type: String)
 
     private enum FrameType: String, Codable { case status, diagnostics, response, error }
     private enum CodingKeys: String, CodingKey {
@@ -14,20 +16,14 @@ public enum LanguageServiceServerFrame: Codable, Hashable, Sendable {
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        switch try container.decode(FrameType.self, forKey: .type) {
+        let rawType = try container.decode(String.self, forKey: .type)
+        guard let type = FrameType(rawValue: rawType) else {
+            self = .unknown(type: rawType)
+            return
+        }
+        switch type {
         case .status:
-            self = .status(LanguageServiceStatus(
-                protocolVersion: try container.decode(Int.self, forKey: .protocolVersion),
-                clientVersion: try container.decode(Int.self, forKey: .clientVersion),
-                service: try container.decode(LanguageServiceStatus.Service.self, forKey: .service),
-                readiness: try container.decode(LanguageServiceReadiness.self, forKey: .readiness),
-                featureKinds: try container.decode([LanguageServiceFeatureKind].self, forKey: .featureKinds),
-                project: try container.decodeIfPresent(LanguageServiceStatus.Project.self, forKey: .project),
-                semanticTokenLegend: try container.decodeIfPresent(
-                    LanguageServiceStatus.SemanticTokenLegend.self,
-                    forKey: .semanticTokenLegend
-                )
-            ))
+            self = .status(try Self.decodeStatus(container))
         case .diagnostics:
             self = .diagnostics(
                 clientVersion: try container.decode(Int.self, forKey: .clientVersion),
@@ -76,6 +72,37 @@ public enum LanguageServiceServerFrame: Codable, Hashable, Sendable {
             try container.encode(code, forKey: .code)
             try container.encode(message, forKey: .message)
             try container.encodeIfPresent(requestId, forKey: .requestId)
+        case .unknown(let type):
+            try container.encode(type, forKey: .type)
         }
+    }
+
+    /// A status reads its protocol version first. At the client's version every field is
+    /// required. At another version the rest decodes leniently, so the client can still show
+    /// that the protocol changed instead of dropping the connection.
+    private static func decodeStatus(_ container: KeyedDecodingContainer<CodingKeys>) throws -> LanguageServiceStatus {
+        let protocolVersion = try container.decode(Int.self, forKey: .protocolVersion)
+        guard protocolVersion == EditorLanguageServiceEndpoint.protocolVersion else {
+            return LanguageServiceStatus(
+                protocolVersion: protocolVersion,
+                clientVersion: (try? container.decode(Int.self, forKey: .clientVersion)) ?? 0,
+                service: (try? container.decode(LanguageServiceStatus.Service.self, forKey: .service))
+                    ?? LanguageServiceStatus.Service(id: "", displayName: "Language service"),
+                readiness: (try? container.decode(LanguageServiceReadiness.self, forKey: .readiness)) ?? .failed,
+                featureKinds: (try? LanguageServiceFeatureKind.decodeKnown(from: container, forKey: .featureKinds)) ?? []
+            )
+        }
+        return LanguageServiceStatus(
+            protocolVersion: protocolVersion,
+            clientVersion: try container.decode(Int.self, forKey: .clientVersion),
+            service: try container.decode(LanguageServiceStatus.Service.self, forKey: .service),
+            readiness: try container.decode(LanguageServiceReadiness.self, forKey: .readiness),
+            featureKinds: try LanguageServiceFeatureKind.decodeKnown(from: container, forKey: .featureKinds),
+            project: try container.decodeIfPresent(LanguageServiceStatus.Project.self, forKey: .project),
+            semanticTokenLegend: try container.decodeIfPresent(
+                LanguageServiceStatus.SemanticTokenLegend.self,
+                forKey: .semanticTokenLegend
+            )
+        )
     }
 }

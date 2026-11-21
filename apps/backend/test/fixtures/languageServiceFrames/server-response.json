@@ -1,0 +1,30 @@
+{
+  "type": "response",
+  "requestId": "editor-request-1",
+  "clientVersion": 2,
+  "result": {
+    "kind": "completion",
+    "items": [
+      {
+        "label": "value",
+        "kind": "variable",
+        "detail": "Int",
+        "insertText": "value",
+        "textEdit": {
+          "range": {
+            "start": {
+              "line": 0,
+              "character": 4
+            },
+            "end": {
+              "line": 0,
+              "character": 6
+            }
+          },
+          "newText": "value"
+        }
+      }
+    ],
+    "truncated": false
+  }
+}

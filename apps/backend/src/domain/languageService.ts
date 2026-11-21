@@ -10,12 +10,16 @@ export interface LanguageServiceExecutableConfig {
   csharpLsExecutable?: string;
 }
 
-export type LanguageServiceFeatureKind =
-  | "completion"
-  | "hover"
-  | "definition"
-  | "document_symbols"
-  | "semantic_tokens";
+/** The one list of feature kinds. Schemas, descriptors and the feature table all read it. */
+export const LANGUAGE_SERVICE_FEATURE_KINDS = [
+  "completion",
+  "hover",
+  "definition",
+  "document_symbols",
+  "semantic_tokens"
+] as const;
+
+export type LanguageServiceFeatureKind = (typeof LANGUAGE_SERVICE_FEATURE_KINDS)[number];
 
 export interface LanguageServicePosition {
   line: number;

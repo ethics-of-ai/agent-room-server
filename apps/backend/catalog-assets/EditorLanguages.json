@@ -563,7 +563,7 @@
     {
       "id": "kotlin",
       "displayName": "Kotlin",
-      "syntaxSource": "monaco",
+      "syntaxSource": "textmate",
       "extensions": [
         "kt",
         "kts"
@@ -666,7 +666,7 @@
     {
       "id": "scala",
       "displayName": "Scala",
-      "syntaxSource": "monaco",
+      "syntaxSource": "textmate",
       "extensions": [
         "scala",
         "sc",
@@ -692,7 +692,7 @@
     {
       "id": "elixir",
       "displayName": "Elixir",
-      "syntaxSource": "monaco",
+      "syntaxSource": "textmate",
       "extensions": [
         "ex",
         "exs"
@@ -766,7 +766,7 @@
     {
       "id": "graphql",
       "displayName": "GraphQL",
-      "syntaxSource": "monaco",
+      "syntaxSource": "textmate",
       "extensions": [
         "graphql",
         "gql"
@@ -775,7 +775,7 @@
     {
       "id": "proto",
       "displayName": "Protocol Buffers",
-      "syntaxSource": "monaco",
+      "syntaxSource": "textmate",
       "extensions": [
         "proto"
       ]
@@ -783,7 +783,7 @@
     {
       "id": "hcl",
       "displayName": "HCL",
-      "syntaxSource": "monaco",
+      "syntaxSource": "textmate",
       "extensions": [
         "tf",
         "tfvars",
@@ -958,7 +958,7 @@
     {
       "id": "abap",
       "displayName": "ABAP",
-      "syntaxSource": "monaco",
+      "syntaxSource": "plaintext",
       "extensions": [
         "abap"
       ]
@@ -966,7 +966,7 @@
     {
       "id": "apex",
       "displayName": "Apex",
-      "syntaxSource": "monaco",
+      "syntaxSource": "textmate",
       "extensions": [
         "cls"
       ]
@@ -974,7 +974,7 @@
     {
       "id": "azcli",
       "displayName": "Azure CLI",
-      "syntaxSource": "monaco",
+      "syntaxSource": "textmate",
       "extensions": [
         "azcli"
       ]
@@ -982,7 +982,7 @@
     {
       "id": "bicep",
       "displayName": "Bicep",
-      "syntaxSource": "monaco",
+      "syntaxSource": "textmate",
       "extensions": [
         "bicep"
       ]
@@ -990,7 +990,7 @@
     {
       "id": "cameligo",
       "displayName": "CameLIGO",
-      "syntaxSource": "monaco",
+      "syntaxSource": "textmate",
       "extensions": [
         "mligo"
       ]
@@ -1014,7 +1014,7 @@
     {
       "id": "cypher",
       "displayName": "Cypher",
-      "syntaxSource": "monaco",
+      "syntaxSource": "textmate",
       "extensions": [
         "cypher",
         "cyp"
@@ -1023,7 +1023,7 @@
     {
       "id": "ecl",
       "displayName": "ECL",
-      "syntaxSource": "monaco",
+      "syntaxSource": "textmate",
       "extensions": [
         "ecl"
       ]
@@ -1031,7 +1031,7 @@
     {
       "id": "flow9",
       "displayName": "Flow9",
-      "syntaxSource": "monaco",
+      "syntaxSource": "plaintext",
       "extensions": [
         "flow"
       ]
@@ -1039,7 +1039,7 @@
     {
       "id": "freemarker2",
       "displayName": "FreeMarker",
-      "syntaxSource": "monaco",
+      "syntaxSource": "textmate",
       "extensions": [
         "ftl",
         "ftlh",
@@ -1062,7 +1062,7 @@
     {
       "id": "liquid",
       "displayName": "Liquid",
-      "syntaxSource": "monaco",
+      "syntaxSource": "textmate",
       "extensions": [
         "liquid"
       ]
@@ -1070,7 +1070,7 @@
     {
       "id": "msdax",
       "displayName": "DAX",
-      "syntaxSource": "monaco",
+      "syntaxSource": "plaintext",
       "extensions": [
         "dax",
         "msdax"
@@ -1079,7 +1079,7 @@
     {
       "id": "pascal",
       "displayName": "Pascal",
-      "syntaxSource": "monaco",
+      "syntaxSource": "textmate",
       "extensions": [
         "pas"
       ]
@@ -1087,7 +1087,7 @@
     {
       "id": "pascaligo",
       "displayName": "PascaLIGO",
-      "syntaxSource": "monaco",
+      "syntaxSource": "textmate",
       "extensions": [
         "ligo"
       ]
@@ -1095,7 +1095,7 @@
     {
       "id": "pla",
       "displayName": "PLA",
-      "syntaxSource": "monaco",
+      "syntaxSource": "plaintext",
       "extensions": [
         "pla"
       ]
@@ -1103,7 +1103,7 @@
     {
       "id": "postiats",
       "displayName": "ATS",
-      "syntaxSource": "monaco",
+      "syntaxSource": "plaintext",
       "extensions": [
         "dats",
         "sats",
@@ -1113,7 +1113,7 @@
     {
       "id": "powerquery",
       "displayName": "Power Query",
-      "syntaxSource": "monaco",
+      "syntaxSource": "textmate",
       "extensions": [
         "pq",
         "pqm"
@@ -1137,7 +1137,7 @@
     {
       "id": "qsharp",
       "displayName": "Q#",
-      "syntaxSource": "monaco",
+      "syntaxSource": "textmate",
       "extensions": [
         "qs"
       ]
@@ -1157,7 +1157,7 @@
     {
       "id": "redis",
       "displayName": "Redis",
-      "syntaxSource": "monaco",
+      "syntaxSource": "plaintext",
       "extensions": [
         "redis"
       ]
@@ -1176,7 +1176,7 @@
     {
       "id": "scheme",
       "displayName": "Scheme",
-      "syntaxSource": "monaco",
+      "syntaxSource": "textmate",
       "extensions": [
         "scm",
         "ss",
@@ -1187,7 +1187,7 @@
     {
       "id": "sol",
       "displayName": "Solidity",
-      "syntaxSource": "monaco",
+      "syntaxSource": "textmate",
       "extensions": [
         "sol"
       ]
@@ -1195,7 +1195,7 @@
     {
       "id": "sparql",
       "displayName": "SPARQL",
-      "syntaxSource": "monaco",
+      "syntaxSource": "plaintext",
       "extensions": [
         "rq",
         "sparql"
@@ -1204,7 +1204,7 @@
     {
       "id": "systemverilog",
       "displayName": "SystemVerilog",
-      "syntaxSource": "monaco",
+      "syntaxSource": "textmate",
       "extensions": [
         "sv",
         "svh"
@@ -1213,7 +1213,7 @@
     {
       "id": "verilog",
       "displayName": "Verilog",
-      "syntaxSource": "monaco",
+      "syntaxSource": "textmate",
       "extensions": [
         "v",
         "vh"
@@ -1222,7 +1222,7 @@
     {
       "id": "tcl",
       "displayName": "Tcl",
-      "syntaxSource": "monaco",
+      "syntaxSource": "textmate",
       "extensions": [
         "tcl"
       ]
@@ -1230,7 +1230,7 @@
     {
       "id": "twig",
       "displayName": "Twig",
-      "syntaxSource": "monaco",
+      "syntaxSource": "textmate",
       "extensions": [
         "twig"
       ]
@@ -1238,7 +1238,7 @@
     {
       "id": "typespec",
       "displayName": "TypeSpec",
-      "syntaxSource": "monaco",
+      "syntaxSource": "textmate",
       "extensions": [
         "tsp"
       ]
@@ -1246,7 +1246,7 @@
     {
       "id": "wgsl",
       "displayName": "WGSL",
-      "syntaxSource": "monaco",
+      "syntaxSource": "textmate",
       "extensions": [
         "wgsl"
       ]

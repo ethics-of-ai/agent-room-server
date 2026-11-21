@@ -11,7 +11,6 @@ export const editorCatalogBounds = {
   dependencyDepth: 8,
   grammarBytes: 2 * 1_024 * 1_024,
   languageConfigBytes: 64 * 1_024,
-  wasmBytes: 2 * 1_024 * 1_024,
   aggregateAssetBytes: 32 * 1_024 * 1_024,
   inlineJsonBytes: 2 * 1_024 * 1_024,
   jsonNestingDepth: 32,
@@ -58,7 +57,7 @@ const filenameGlobSchema = z
   .refine((value) => value !== "." && value !== "..", "glob must be a basename")
   .refine((value) => value.includes("*") || value.includes("?"), "glob must contain * or ?");
 
-const editorLanguageSyntaxSourceSchema = z.enum(["monaco", "textmate", "plaintext"]);
+const editorLanguageSyntaxSourceSchema = z.enum(["textmate", "plaintext"]);
 
 const editorLanguageSchema = z
   .object({
@@ -188,8 +187,8 @@ const refineThemeMap =
       });
     }
     for (const name of names) {
-      // The editor passes the key to Monaco's `defineTheme`, which throws on any name
-      // outside this set and would leave the page without a theme.
+      // Older visionOS builds pass the key to Monaco's `defineTheme`, which throws on any
+      // name outside this set and would leave their editor without a theme.
       if (!themeNameSchema.safeParse(name).success || !/^[A-Za-z0-9-]+$/.test(name)) {
         context.addIssue({ code: z.ZodIssueCode.custom, message: `invalid ${label} name: ${name}` });
       }
@@ -310,8 +309,7 @@ export const editorCatalogManifestSchema = z
     grammars: z.array(editorCatalogGrammarSchema).max(editorCatalogBounds.primaryGrammars),
     scopeGrammars: z.array(editorCatalogScopeGrammarSchema).max(editorCatalogBounds.scopeGrammars).optional(),
     themes: editorThemeMapSchema,
-    textMateThemes: editorTextMateThemeMapSchema,
-    engine: z.object({ onigWasm: editorCatalogAssetRefSchema }).strict()
+    textMateThemes: editorTextMateThemeMapSchema
   })
   .strict()
   .superRefine((manifest, context) => {

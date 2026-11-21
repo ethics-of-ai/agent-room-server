@@ -152,7 +152,7 @@ function wildcardMatch(text: string, pattern: string): boolean {
 }
 
 // Literal substring matching, line by line. Line and column are 1-indexed
-// (Monaco convention) and column/length are UTF-16 code-unit offsets into the
+// (the editor convention) and column/length are UTF-16 code-unit offsets into the
 // matched line.
 function findFileMatches(
   content: string,

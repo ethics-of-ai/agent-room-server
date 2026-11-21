@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { readFile, readdir, stat } from "node:fs/promises";
 import { resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
+import { buildCatalogSnapshot } from "../src/editor/editorCatalogAssembly";
 
 const repoRoot = resolve(__dirname, "../../..");
 
@@ -41,5 +42,21 @@ describe.skipIf(!appResourcesPresent)("catalog asset sync parity", () => {
       if ((await stat(resolve(destRoot, entry))).isFile()) destFiles.push(normalized);
     }
     expect(new Set(destFiles)).toEqual(new Set([...pairs.map((pair) => pair.dest), "README.md"]));
+  });
+
+  it("records the bundled catalog version the backend assembles from the same files", async () => {
+    const sync = await import(
+      pathToFileURL(resolve(repoRoot, "apps/backend/scripts/sync-catalog-assets.mjs")).href
+    );
+    const snapshot = await buildCatalogSnapshot(resolve(repoRoot, sync.catalogAssetsDir));
+    if (snapshot.state !== "accepted") throw new Error(`catalog not accepted: ${snapshot.state}`);
+    const recorded = JSON.parse(await readFile(resolve(repoRoot, sync.bundledVersionFile), "utf8")) as {
+      version: string;
+      blobs: Record<string, string>;
+    };
+    expect(recorded.version, "re-run apps/backend/scripts/sync-catalog-assets.mjs").toBe(snapshot.manifest.version);
+    const refs = [...snapshot.manifest.grammars, ...(snapshot.manifest.scopeGrammars ?? [])].map((grammar) => grammar.grammar);
+    expect(recorded.blobs).toEqual(Object.fromEntries(refs.map((ref) => [ref.path, ref.sha256])));
+    expect(await sync.computeCatalogVersion(resolve(repoRoot, sync.catalogAssetsDir))).toEqual(recorded);
   });
 });

@@ -2,6 +2,7 @@ import { pathToFileURL } from "node:url";
 import type { LanguageServiceReadiness } from "../../domain/languageService";
 import type { ServiceConfig } from "../../domain/models";
 import { languageServiceClientCapabilities } from "./capabilities";
+import { languageServiceFeatures } from "./featureTable";
 import { LanguageServiceError } from "./errors";
 import { prepareLanguageServiceLaunch } from "./launch";
 import { LspStdioClient } from "./LspStdioClient";
@@ -134,8 +135,8 @@ export class LspEditorLanguageService implements EditorLanguageService {
 
   request(input: LanguageFeatureRequest): LanguageFeatureRequestHandle {
     return this.requireClient().requestWithHandle(
-      methodFor(input.kind),
-      paramsFor(input.kind, input.uri, input.position),
+      languageServiceFeatures[input.kind].method,
+      languageServiceFeatures[input.kind].params(input.uri, input.position),
       input.timeoutMs
     );
   }
@@ -195,23 +196,4 @@ function semanticLegend(value: unknown): { tokenTypes: string[]; tokenModifiers:
     ? candidate.filter((item): item is string => typeof item === "string" && utf8Bytes(item) <= 64).slice(0, limit)
     : [];
   return { tokenTypes: bounded(legend.tokenTypes, 128), tokenModifiers: bounded(legend.tokenModifiers, 64) };
-}
-
-function methodFor(kind: LanguageFeatureRequest["kind"]): string {
-  return kind === "completion" ? "textDocument/completion"
-    : kind === "hover" ? "textDocument/hover"
-      : kind === "definition" ? "textDocument/definition"
-        : kind === "document_symbols" ? "textDocument/documentSymbol"
-          : "textDocument/semanticTokens/full";
-}
-
-function paramsFor(
-  kind: LanguageFeatureRequest["kind"],
-  uri: string,
-  position?: { line: number; character: number }
-): Record<string, unknown> {
-  const textDocument = { uri };
-  return ["completion", "hover", "definition"].includes(kind)
-    ? { textDocument, position, ...(kind === "completion" ? { context: { triggerKind: 1 } } : {}) }
-    : { textDocument };
 }

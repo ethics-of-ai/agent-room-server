@@ -44,7 +44,12 @@ const defaultLanguageServiceSpawner: LanguageServiceSpawner = {
 export class LspStdioClient {
   private readonly child: ChildProcessWithoutNullStreams;
   private readonly pending = new Map<number, PendingRequest>();
-  private buffer = Buffer.alloc(0);
+  /// Stdout bytes not yet framed, kept as the chunks they arrived in so a body costs one
+  /// concat once it is complete.
+  private chunks: Buffer[] = [];
+  private bufferedBytes = 0;
+  /// The body length the last header named, while its body is still arriving.
+  private pendingBodyLength: number | undefined;
   private stderr = Buffer.alloc(0);
   private nextId = 1;
   private closed = false;
@@ -207,31 +212,50 @@ export class LspStdioClient {
 
   private onStdout(chunk: Buffer): void {
     if (this.closed) return;
-    this.buffer = Buffer.concat([this.buffer, chunk]);
+    this.chunks.push(chunk);
+    this.bufferedBytes += chunk.byteLength;
     for (;;) {
-      const headerEnd = this.buffer.indexOf("\r\n\r\n");
-      if (headerEnd < 0) {
-        if (this.buffer.byteLength > 8 * 1024) this.protocolFailure("Language server sent an oversized header");
-        return;
+      if (this.pendingBodyLength === undefined) {
+        // Headers are small, so finding one across chunks joins them.
+        const head = this.joinedChunks();
+        const headerEnd = head.indexOf("\r\n\r\n");
+        if (headerEnd < 0) {
+          if (head.byteLength > 8 * 1024) this.protocolFailure("Language server sent an oversized header");
+          return;
+        }
+        const header = head.subarray(0, headerEnd).toString("ascii");
+        const lengths = [...header.matchAll(/^Content-Length:\s*(\d+)\s*$/gim)];
+        if (lengths.length !== 1) {
+          this.protocolFailure("Language server sent an invalid Content-Length header");
+          return;
+        }
+        const length = Number(lengths[0][1]);
+        if (!Number.isSafeInteger(length) || length < 0 || length > this.limits.maxFrameBytes) {
+          this.protocolFailure("Language server frame exceeded the size limit");
+          return;
+        }
+        this.setChunks(head.subarray(headerEnd + 4));
+        this.pendingBodyLength = length;
       }
-      const header = this.buffer.subarray(0, headerEnd).toString("ascii");
-      const lengths = [...header.matchAll(/^Content-Length:\s*(\d+)\s*$/gim)];
-      if (lengths.length !== 1) {
-        this.protocolFailure("Language server sent an invalid Content-Length header");
-        return;
-      }
-      const length = Number(lengths[0][1]);
-      if (!Number.isSafeInteger(length) || length < 0 || length > this.limits.maxFrameBytes) {
-        this.protocolFailure("Language server frame exceeded the size limit");
-        return;
-      }
-      const bodyStart = headerEnd + 4;
-      if (this.buffer.byteLength < bodyStart + length) return;
-      const body = this.buffer.subarray(bodyStart, bodyStart + length);
-      this.buffer = this.buffer.subarray(bodyStart + length);
-      this.dispatch(body);
+      const length = this.pendingBodyLength;
+      if (this.bufferedBytes < length) return;
+      const joined = this.joinedChunks();
+      this.pendingBodyLength = undefined;
+      this.setChunks(joined.subarray(length));
+      this.dispatch(joined.subarray(0, length));
       if (this.closed) return;
     }
+  }
+
+  private joinedChunks(): Buffer {
+    const joined = this.chunks.length === 1 ? this.chunks[0] : Buffer.concat(this.chunks, this.bufferedBytes);
+    this.chunks = [joined];
+    return joined;
+  }
+
+  private setChunks(rest: Buffer): void {
+    this.chunks = rest.byteLength > 0 ? [rest] : [];
+    this.bufferedBytes = rest.byteLength;
   }
 
   private dispatch(body: Buffer): void {

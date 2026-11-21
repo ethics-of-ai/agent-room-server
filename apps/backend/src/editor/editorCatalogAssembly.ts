@@ -226,9 +226,6 @@ export async function buildCatalogSnapshot(assetsDir: string): Promise<CatalogSn
       provenance: parsed.entry.provenance
     }));
 
-    const onigWasm = (
-      await referenceAsset("vs-textmate/onig.wasm", editorCatalogBounds.wasmBytes, ".wasm", "application/wasm")
-    ).ref;
     const version = sha256Hex(
       [...contributions.entries()]
         .map(([path, hash]) => `${path}:${hash}`)
@@ -242,8 +239,7 @@ export async function buildCatalogSnapshot(assetsDir: string): Promise<CatalogSn
       grammars,
       ...(scopeGrammars.length > 0 ? { scopeGrammars } : {}),
       themes,
-      textMateThemes,
-      engine: { onigWasm }
+      textMateThemes
     });
     validateInjectionGraph(manifest);
     return { state: "accepted", manifest, assets, unresolvedScopes: [...unresolvedScopes].sort() };

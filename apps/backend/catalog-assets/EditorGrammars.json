@@ -812,6 +812,310 @@
         "version": "9cb89363457c4009bbacb5208198112901b63b10",
         "license": "MIT"
       }
+    },
+    {
+      "languageId": "kotlin",
+      "scopeName": "source.kotlin",
+      "grammar": "grammars/kotlin.tmLanguage.json",
+      "languageConfig": "language-configs/kotlin.json",
+      "provenance": {
+        "family": "vscode-kotlin",
+        "source": "github.com/fwcd/vscode-kotlin@626e20d5c51a4379c4c0ee293aa89e58b5232aec/syntaxes/kotlin.tmLanguage.json",
+        "version": "626e20d5c51a4379c4c0ee293aa89e58b5232aec",
+        "license": "MIT"
+      }
+    },
+    {
+      "languageId": "scala",
+      "scopeName": "source.scala",
+      "grammar": "grammars/scala.tmLanguage.json",
+      "languageConfig": "language-configs/scala.json",
+      "provenance": {
+        "family": "vscode-scala-syntax",
+        "source": "github.com/scala/vscode-scala-syntax@672fa16c64e12b2cc8b98da011411463968de727/syntaxes/Scala.tmLanguage.json",
+        "version": "672fa16c64e12b2cc8b98da011411463968de727",
+        "license": "MIT"
+      }
+    },
+    {
+      "languageId": "elixir",
+      "scopeName": "source.elixir",
+      "grammar": "grammars/elixir.tmLanguage.json",
+      "provenance": {
+        "family": "elixir-tmbundle",
+        "source": "github.com/shikijs/textmate-grammars-themes@8f1828ebccc57930cf0adde9b35ae929584fe191/packages/tm-grammars/grammars/elixir.json",
+        "version": "8f1828ebccc57930cf0adde9b35ae929584fe191",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "languageId": "graphql",
+      "scopeName": "source.graphql",
+      "grammar": "grammars/graphql.tmLanguage.json",
+      "languageConfig": "language-configs/graphql.json",
+      "provenance": {
+        "family": "vscode-graphql",
+        "source": "github.com/prisma-labs/vscode-graphql@4569aef2364b42b6acd8188e4a6ca9b0ba3c6a1d/grammars/graphql.json",
+        "version": "4569aef2364b42b6acd8188e4a6ca9b0ba3c6a1d",
+        "license": "MIT"
+      }
+    },
+    {
+      "languageId": "proto",
+      "scopeName": "source.proto",
+      "grammar": "grammars/proto.tmLanguage.json",
+      "provenance": {
+        "family": "vscode-proto3",
+        "source": "github.com/zxh0/vscode-proto3@274be763ecae7055505354b44f4892a2669e1da8/syntaxes/proto3.tmLanguage.json",
+        "version": "274be763ecae7055505354b44f4892a2669e1da8",
+        "license": "MIT"
+      }
+    },
+    {
+      "languageId": "hcl",
+      "scopeName": "source.hcl",
+      "grammar": "grammars/hcl.tmLanguage.json",
+      "provenance": {
+        "family": "hashicorp-syntax",
+        "source": "github.com/hashicorp/syntax@2ec7cd10c9d6134e836bf85eb0f5aa010512bff4/syntaxes/hcl.tmGrammar.json",
+        "version": "2ec7cd10c9d6134e836bf85eb0f5aa010512bff4",
+        "license": "MPL-2.0"
+      }
+    },
+    {
+      "languageId": "apex",
+      "scopeName": "source.apex",
+      "grammar": "grammars/apex.tmLanguage.json",
+      "provenance": {
+        "family": "apex-tmlanguage",
+        "source": "github.com/shikijs/textmate-grammars-themes@8f1828ebccc57930cf0adde9b35ae929584fe191/packages/tm-grammars/grammars/apex.json",
+        "version": "8f1828ebccc57930cf0adde9b35ae929584fe191",
+        "license": "BSD-3-Clause"
+      }
+    },
+    {
+      "languageId": "azcli",
+      "scopeName": "source.azcli",
+      "grammar": "grammars/azcli.tmLanguage.json",
+      "languageConfig": "language-configs/azcli.json",
+      "provenance": {
+        "family": "vscode-azurecli",
+        "source": "github.com/microsoft/vscode-azurecli@445979fd5a17dcfad1448a48c7f22b7803819ac4/syntaxes/azcli.tmLanguage.json",
+        "version": "445979fd5a17dcfad1448a48c7f22b7803819ac4",
+        "license": "MIT"
+      }
+    },
+    {
+      "languageId": "bicep",
+      "scopeName": "source.bicep",
+      "grammar": "grammars/bicep.tmLanguage.json",
+      "languageConfig": "language-configs/bicep.json",
+      "provenance": {
+        "family": "bicep",
+        "source": "github.com/shikijs/textmate-grammars-themes@8f1828ebccc57930cf0adde9b35ae929584fe191/packages/tm-grammars/grammars/bicep.json",
+        "version": "8f1828ebccc57930cf0adde9b35ae929584fe191",
+        "license": "MIT"
+      }
+    },
+    {
+      "languageId": "cameligo",
+      "scopeName": "source.mligo",
+      "grammar": "grammars/cameligo.tmLanguage.json",
+      "languageConfig": "language-configs/cameligo.json",
+      "provenance": {
+        "family": "ligo",
+        "source": "github.com/ligolang/ligo@98081a730e3dc438790221c5190b11fb4ffc8f08/tools/vscode/syntaxes/mligo.tmLanguage.json",
+        "version": "98081a730e3dc438790221c5190b11fb4ffc8f08",
+        "license": "MIT"
+      }
+    },
+    {
+      "languageId": "cypher",
+      "scopeName": "source.cypher",
+      "grammar": "grammars/cypher.tmLanguage.json",
+      "languageConfig": "language-configs/cypher.json",
+      "provenance": {
+        "family": "neo4j-vscode",
+        "source": "github.com/shikijs/textmate-grammars-themes@8f1828ebccc57930cf0adde9b35ae929584fe191/packages/tm-grammars/grammars/cypher.json",
+        "version": "8f1828ebccc57930cf0adde9b35ae929584fe191",
+        "license": "MIT"
+      }
+    },
+    {
+      "languageId": "ecl",
+      "scopeName": "source.ecl",
+      "grammar": "grammars/ecl.tmLanguage.json",
+      "languageConfig": "language-configs/ecl.json",
+      "provenance": {
+        "family": "ecl-tmlanguage",
+        "source": "github.com/hpcc-systems/ecl-tmLanguage@f4ee3a872123377ec2e3d688eae7de3e1c4273d2/syntaxes/ecl.tmLanguage.json",
+        "version": "f4ee3a872123377ec2e3d688eae7de3e1c4273d2",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "languageId": "freemarker2",
+      "scopeName": "text.html.ftl",
+      "grammar": "grammars/freemarker2.tmLanguage.json",
+      "provenance": {
+        "family": "freemarker-vscode-formatter",
+        "source": "github.com/Toivon1/freemarker-vscode-formatter@1258d612b00fbe6aec54a4b8451d6ec8c448e56d/syntaxes/ftl.tmLanguage.json",
+        "version": "1258d612b00fbe6aec54a4b8451d6ec8c448e56d",
+        "license": "MIT"
+      }
+    },
+    {
+      "languageId": "liquid",
+      "scopeName": "text.html.liquid",
+      "grammar": "grammars/liquid.tmLanguage.json",
+      "provenance": {
+        "family": "liquid-tm-grammar",
+        "source": "github.com/Shopify/liquid-tm-grammar@099adcf0d4beacd078a22432eaeab08d6f1e6da5/grammars/liquid.tmLanguage.json",
+        "version": "099adcf0d4beacd078a22432eaeab08d6f1e6da5",
+        "license": "MIT"
+      }
+    },
+    {
+      "languageId": "pascal",
+      "scopeName": "source.pascal",
+      "grammar": "grammars/pascal.tmLanguage.json",
+      "languageConfig": "language-configs/pascal.json",
+      "provenance": {
+        "family": "vscode-language-pascal",
+        "source": "github.com/shikijs/textmate-grammars-themes@8f1828ebccc57930cf0adde9b35ae929584fe191/packages/tm-grammars/grammars/pascal.json",
+        "version": "8f1828ebccc57930cf0adde9b35ae929584fe191",
+        "license": "MIT"
+      }
+    },
+    {
+      "languageId": "pascaligo",
+      "scopeName": "source.ligo",
+      "grammar": "grammars/pascaligo.tmLanguage.json",
+      "languageConfig": "language-configs/pascaligo.json",
+      "provenance": {
+        "family": "ligo-pascaligo",
+        "source": "github.com/ligolang/ligo@dc8de0430acfd4a5fe216e78d8b5f33cf6ad89b4/tools/vscode/syntaxes/ligo.tmLanguage.json",
+        "version": "dc8de0430acfd4a5fe216e78d8b5f33cf6ad89b4",
+        "license": "MIT"
+      }
+    },
+    {
+      "languageId": "powerquery",
+      "scopeName": "source.powerquery",
+      "grammar": "grammars/powerquery.tmLanguage.json",
+      "provenance": {
+        "family": "powerquery-language",
+        "source": "github.com/microsoft/powerquery-language@eed9810b5f78dfb63319bdbce80bca50419dfa50/PowerQuery.tmLanguage.json",
+        "version": "eed9810b5f78dfb63319bdbce80bca50419dfa50",
+        "license": "MIT"
+      }
+    },
+    {
+      "languageId": "qsharp",
+      "scopeName": "source.qsharp",
+      "grammar": "grammars/qsharp.tmLanguage.json",
+      "languageConfig": "language-configs/qsharp.json",
+      "provenance": {
+        "family": "qsharp",
+        "source": "github.com/microsoft/qsharp@0eb69e16e614597e1aa2a2d154b8d5bf1ef71beb/source/vscode/syntaxes/qsharp.tmLanguage.json",
+        "version": "0eb69e16e614597e1aa2a2d154b8d5bf1ef71beb",
+        "license": "MIT"
+      }
+    },
+    {
+      "languageId": "scheme",
+      "scopeName": "source.scheme",
+      "grammar": "grammars/scheme.tmLanguage.json",
+      "languageConfig": "language-configs/scheme.json",
+      "provenance": {
+        "family": "vscode-scheme",
+        "source": "github.com/shikijs/textmate-grammars-themes@8f1828ebccc57930cf0adde9b35ae929584fe191/packages/tm-grammars/grammars/scheme.json",
+        "version": "8f1828ebccc57930cf0adde9b35ae929584fe191",
+        "license": "MIT"
+      }
+    },
+    {
+      "languageId": "sol",
+      "scopeName": "source.solidity",
+      "grammar": "grammars/sol.tmLanguage.json",
+      "languageConfig": "language-configs/sol.json",
+      "provenance": {
+        "family": "vscode-solidity",
+        "source": "github.com/juanfranblanco/vscode-solidity@54ae302551a095e3f34371bb15f654f574e10fac/syntaxes/solidity.json",
+        "version": "54ae302551a095e3f34371bb15f654f574e10fac",
+        "license": "MIT"
+      }
+    },
+    {
+      "languageId": "systemverilog",
+      "scopeName": "source.systemverilog",
+      "grammar": "grammars/systemverilog.tmLanguage.json",
+      "languageConfig": "language-configs/systemverilog.json",
+      "provenance": {
+        "family": "vscode-verilog-hdl-support",
+        "source": "github.com/mshr-h/vscode-verilog-hdl-support@e6a5a2b76055dd7acbdc7420060e0314cb86e8dd/syntaxes/systemverilog.tmLanguage.json",
+        "version": "e6a5a2b76055dd7acbdc7420060e0314cb86e8dd",
+        "license": "MIT"
+      }
+    },
+    {
+      "languageId": "verilog",
+      "scopeName": "source.verilog",
+      "grammar": "grammars/verilog.tmLanguage.json",
+      "languageConfig": "language-configs/verilog.json",
+      "provenance": {
+        "family": "vscode-verilog-hdl-support",
+        "source": "github.com/mshr-h/vscode-verilog-hdl-support@e6a5a2b76055dd7acbdc7420060e0314cb86e8dd/syntaxes/verilog.tmLanguage.json",
+        "version": "e6a5a2b76055dd7acbdc7420060e0314cb86e8dd",
+        "license": "MIT"
+      }
+    },
+    {
+      "languageId": "tcl",
+      "scopeName": "source.tcl",
+      "grammar": "grammars/tcl.tmLanguage.json",
+      "languageConfig": "language-configs/tcl.json",
+      "provenance": {
+        "family": "vscode-verilog-hdl-support",
+        "source": "github.com/mshr-h/vscode-verilog-hdl-support@e6a5a2b76055dd7acbdc7420060e0314cb86e8dd/syntaxes/tcl.tmlanguage.json",
+        "version": "e6a5a2b76055dd7acbdc7420060e0314cb86e8dd",
+        "license": "MIT"
+      }
+    },
+    {
+      "languageId": "twig",
+      "scopeName": "text.html.twig",
+      "grammar": "grammars/twig.tmLanguage.json",
+      "languageConfig": "language-configs/twig.json",
+      "provenance": {
+        "family": "vscode-twig-language-2",
+        "source": "github.com/shikijs/textmate-grammars-themes@8f1828ebccc57930cf0adde9b35ae929584fe191/packages/tm-grammars/grammars/twig.json",
+        "version": "8f1828ebccc57930cf0adde9b35ae929584fe191",
+        "license": "MIT"
+      }
+    },
+    {
+      "languageId": "typespec",
+      "scopeName": "source.tsp",
+      "grammar": "grammars/typespec.tmLanguage.json",
+      "provenance": {
+        "family": "typespec",
+        "source": "github.com/microsoft/typespec@8e16f8cfffd431f2a04647f8f98bbc98e8f6fcd0/grammars/typespec.json",
+        "version": "8e16f8cfffd431f2a04647f8f98bbc98e8f6fcd0",
+        "license": "MIT"
+      }
+    },
+    {
+      "languageId": "wgsl",
+      "scopeName": "source.wgsl",
+      "grammar": "grammars/wgsl.tmLanguage.json",
+      "languageConfig": "language-configs/wgsl.json",
+      "provenance": {
+        "family": "vscode-wgsl",
+        "source": "github.com/PolyMeilex/vscode-wgsl@04222c48533ca541d6dc97043ea096471517e079/syntaxes/wgsl.tmLanguage.json",
+        "version": "04222c48533ca541d6dc97043ea096471517e079",
+        "license": "MIT"
+      }
     }
   ],
   "scopeGrammars": [

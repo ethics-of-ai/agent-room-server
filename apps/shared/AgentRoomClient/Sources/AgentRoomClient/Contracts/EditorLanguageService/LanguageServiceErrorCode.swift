@@ -12,4 +12,9 @@ public enum LanguageServiceErrorCode: String, Codable, Hashable, Sendable {
     case invalidFrame = "invalid_frame", frameTooLarge = "frame_too_large"
     case workspaceNotFound = "workspace_not_found", projectNotFound = "project_not_found"
     case ambiguousProject = "ambiguous_project"
+
+    /// A code this client does not know decodes as `.serverFailed`.
+    public init(from decoder: any Decoder) throws {
+        self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .serverFailed
+    }
 }

@@ -172,12 +172,12 @@ describe.skipIf(!visionOSTreePresent)("visionOS XcodeGen project", () => {
       group: "Shared/AgentRoomClient"
     });
     // `arrayContaining`, not an exact list: this test is about AgentRoomClient
-    // packaging, so a second legitimate exclude (a new bundled web resource)
+    // packaging, so a second legitimate exclude (a new bundled resource folder)
     // must not fail it with a message pointing at the wrong subject.
     expect(project.targets?.AgentRoom?.sources).toContainEqual(
       expect.objectContaining({
         path: "AgentRoom",
-        excludes: expect.arrayContaining(["Resources/Monaco"])
+        excludes: expect.arrayContaining(["Resources/EditorAssets"])
       })
     );
     expect(project.targets?.AgentRoom?.dependencies ?? []).not.toContainEqual(

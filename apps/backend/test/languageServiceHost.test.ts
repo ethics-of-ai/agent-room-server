@@ -311,6 +311,18 @@ describe("language-service host", () => {
     await expect(open(test, test.connection("second").port)).resolves.toBeUndefined();
   });
 
+  it("releases an opening connection's lease as soon as it closes", async () => {
+    const test = await fixture("delayed_initialize");
+    const first = test.connection("first");
+    const opening = open(test, first.port);
+    const settled = opening.catch((error: unknown) => error);
+    await waitFor(async () => (await entries(test.log)).some((entry) => entry.type === "start"));
+    await test.host.closeConnection(first.port.id);
+    // The first open is still inside its delayed initialize, so its lease must already be free.
+    await expect(open(test, test.connection("second").port)).resolves.toBeUndefined();
+    await expect(settled).resolves.toMatchObject({ code: "cancelled" } satisfies Partial<LanguageServiceError>);
+  });
+
   it("releases a disconnected shadow exactly once when close paths race", async () => {
     const test = await fixture("normal", "", { maxGlobalDocumentBytes: 10 });
     await writeFile(join(test.workspace.path, "Sources", "second.swift"), "x\n");
@@ -416,6 +428,79 @@ describe("language-service host", () => {
     await expect(processTest.host.openDocument(nestedConnection.port, {
       path: "Nested/main.swift", languageId: "swift", clientVersion: 1, text: "x\n"
     })).rejects.toMatchObject({ code: "process_limit" } satisfies Partial<LanguageServiceError>);
+
+    // Once the root project's last tab closes, its idle process makes room for the next.
+    await processTest.host.closeConnection(rootConnection.port.id);
+    await expect(processTest.host.openDocument(processTest.connection("nested-again").port, {
+      path: "Nested/main.swift", languageId: "swift", clientVersion: 1, text: "x\n"
+    })).resolves.toBeUndefined();
+  });
+
+  it("waits for an evicted idle child to exit before it starts the next one", async () => {
+    // The fake server ignores the shutdown request, so the evicted child lives until the
+    // host's shutdown deadline kills it.
+    const test = await fixture("ignore_shutdown", "", { maxProcesses: 1, maxProcessesPerWorkspace: 1 });
+    await mkdir(join(test.workspace.path, "Nested"), { recursive: true });
+    await writeFile(join(test.workspace.path, "Nested", "Package.swift"), "// nested\n");
+    await writeFile(join(test.workspace.path, "Nested", "main.swift"), "x\n");
+    const root = test.connection("root");
+    await open(test, root.port);
+    await test.host.closeConnection(root.port.id);
+
+    const starts = async (): Promise<number[]> => (await entries(test.log))
+      .filter((entry) => entry.type === "start")
+      .map((entry) => entry.pid as number);
+    // The live child count at the first sample that sees the next child's start entry.
+    let liveWhenTheNextStarted: number | undefined;
+    const sample = async (): Promise<void> => {
+      const pids = await starts();
+      if (pids.length >= 2 && liveWhenTheNextStarted === undefined) {
+        liveWhenTheNextStarted = pids.filter(processAlive).length;
+      }
+    };
+    const watcher = setInterval(() => { void sample(); }, 5);
+    try {
+      await test.host.openDocument(test.connection("nested").port, {
+        path: "Nested/main.swift", languageId: "swift", clientVersion: 1, text: "x\n"
+      });
+    } finally {
+      clearInterval(watcher);
+    }
+    await sample();
+
+    expect(await starts()).toHaveLength(2);
+    expect(liveWhenTheNextStarted, "the evicted child was still running when the next one started").toBe(1);
+  });
+
+  it("keeps a path lease exclusive while concurrent opens wait for process eviction", async () => {
+    const test = await fixture("ignore_shutdown", "", {
+      maxProcesses: 1, maxProcessesPerWorkspace: 1, idleTimeoutMs: 10_000
+    });
+    await mkdir(join(test.workspace.path, "Nested"), { recursive: true });
+    await writeFile(join(test.workspace.path, "Nested", "Package.swift"), "// nested\n");
+    await writeFile(join(test.workspace.path, "Nested", "main.swift"), "x\n");
+    const root = test.connection("root");
+    await open(test, root.port);
+    await test.host.closeConnection(root.port.id);
+
+    // Both opens reach the idle child's delayed shutdown before either can acquire the path.
+    const connections = [test.connection("nested-a"), test.connection("nested-b")];
+    const input = { path: "Nested/main.swift", languageId: "swift", clientVersion: 1, text: "x\n" };
+    const results = await Promise.allSettled(connections.map(({ port }, index) =>
+      test.host.openDocument(port, { ...input, text: `draft ${index}\n` })
+    ));
+    expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+    expect(results.filter((result) => result.status === "rejected")).toMatchObject([
+      { reason: { code: "document_busy" } }
+    ]);
+
+    const winner = connections[results.findIndex((result) => result.status === "fulfilled")];
+    const loser = connections[results.findIndex((result) => result.status === "rejected")];
+    await test.host.closeConnection(loser.port.id);
+    await expect(test.host.openDocument(test.connection("competitor").port, input))
+      .rejects.toMatchObject({ code: "document_busy" });
+    await test.host.closeConnection(winner.port.id);
+    await expect(test.host.openDocument(test.connection("reopened").port, input)).resolves.toBeUndefined();
   });
 
   it("enforces the global shadow-byte and outstanding-request caps", async () => {

@@ -24,11 +24,40 @@ export function clampUtf8(value: string, maxBytes: number): { value: string; tru
   return { value: encoded.subarray(0, end).toString("utf8"), truncated: true };
 }
 
-export function validPosition(text: string, position: LanguageServicePosition): boolean {
-  const lines = text.split("\n");
+/**
+ * Where each line of a text starts, built once so each position check costs one slice
+ * instead of a split of the whole document.
+ */
+export class TextLines {
+  private readonly starts: number[] = [0];
+
+  private constructor(readonly text: string) {
+    for (let index = text.indexOf("\n"); index !== -1; index = text.indexOf("\n", index + 1)) {
+      this.starts.push(index + 1);
+    }
+  }
+
+  static of(text: string): TextLines {
+    return new TextLines(text);
+  }
+
+  get count(): number {
+    return this.starts.length;
+  }
+
+  /** Line `index` without its line break. */
+  line(index: number): string {
+    const end = index + 1 < this.starts.length ? this.starts[index + 1] - 1 : this.text.length;
+    return this.text.slice(this.starts[index], end);
+  }
+}
+
+export function validPosition(text: string | TextLines, position: LanguageServicePosition): boolean {
+  const lines = typeof text === "string" ? TextLines.of(text) : text;
   if (!Number.isSafeInteger(position.line) || !Number.isSafeInteger(position.character)) return false;
-  if (position.line < 0 || position.line >= lines.length || position.character < 0) return false;
-  const line = lines[position.line].endsWith("\r") ? lines[position.line].slice(0, -1) : lines[position.line];
+  if (position.line < 0 || position.line >= lines.count || position.character < 0) return false;
+  const raw = lines.line(position.line);
+  const line = raw.endsWith("\r") ? raw.slice(0, -1) : raw;
   // JavaScript string lengths count UTF-16 code units, which is exactly LSP's
   // frozen coordinate space. A surrogate pair therefore advances by two, but
   // a position between its high and low surrogates is not a text boundary.
@@ -45,8 +74,9 @@ export function comparePositions(left: LanguageServicePosition, right: LanguageS
   return left.line - right.line || left.character - right.character;
 }
 
-export function validRange(text: string, range: LanguageServiceRange): boolean {
-  return validPosition(text, range.start)
-    && validPosition(text, range.end)
+export function validRange(text: string | TextLines, range: LanguageServiceRange): boolean {
+  const lines = typeof text === "string" ? TextLines.of(text) : text;
+  return validPosition(lines, range.start)
+    && validPosition(lines, range.end)
     && comparePositions(range.start, range.end) <= 0;
 }

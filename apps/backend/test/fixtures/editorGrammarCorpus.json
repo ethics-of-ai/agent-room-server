@@ -245,7 +245,7 @@
     {
       "languageId": "markdown",
       "title": "Markdown with a JavaScript fence and a Vue fence supplied by the injected grammar",
-      "text": "# H\n\n```js\nconst x = 1;\n```\n\n```vue\n<template><div v-if=\"ok\"></div></template>\n```\n",
+      "text": "# H\n\n```js\nconst x = 1;\n```\n\n```vue\n<template><div v-if=\"ok\"></div></template>\n```\n\nשלום עולם, **مرحبا بالعالم** 42\n",
       "expect": [
         {
           "line": 0,
@@ -2539,6 +2539,1140 @@
           "token": "*e",
           "scopes": [
             "markup.italic"
+          ]
+        }
+      ]
+    },
+    {
+      "languageId": "kotlin",
+      "title": "Kotlin function with a string template",
+      "text": "package demo\n// Greets\nfun greet(name: String): String = \"Hi $name\"\nval count = 42\n",
+      "expect": [
+        {
+          "line": 0,
+          "token": "package",
+          "scopes": [
+            "keyword.hard.package.kotlin"
+          ]
+        },
+        {
+          "line": 1,
+          "token": "//",
+          "scopes": [
+            "comment.line.double-slash.kotlin"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "greet",
+          "scopes": [
+            "entity.name.function.declaration.kotlin"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "$name",
+          "scopes": [
+            "variable.string-escape.kotlin"
+          ]
+        },
+        {
+          "line": 3,
+          "token": "42",
+          "scopes": [
+            "constant.numeric.decimal.kotlin"
+          ]
+        }
+      ]
+    },
+    {
+      "languageId": "scala",
+      "title": "Scala object with a typed method",
+      "text": "object Main {\n  // entry\n  def main(args: Array[String]): Unit = println(\"hi\")\n  val n = 3\n}\n",
+      "expect": [
+        {
+          "line": 0,
+          "token": "object",
+          "scopes": [
+            "keyword.declaration.scala"
+          ]
+        },
+        {
+          "line": 0,
+          "token": "Main",
+          "scopes": [
+            "entity.name.class.declaration"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "main",
+          "scopes": [
+            "entity.name.function.declaration"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "hi",
+          "scopes": [
+            "string.quoted.double.scala"
+          ]
+        },
+        {
+          "line": 3,
+          "token": "n",
+          "scopes": [
+            "variable.stable.declaration.scala"
+          ]
+        }
+      ]
+    },
+    {
+      "languageId": "elixir",
+      "title": "Elixir module with string interpolation",
+      "text": "defmodule Greeter do\n  # greets\n  def hello(name), do: \"Hi #{name}\"\n  @limit :max\nend\n",
+      "expect": [
+        {
+          "line": 0,
+          "token": "defmodule",
+          "scopes": [
+            "keyword.control.module.elixir"
+          ]
+        },
+        {
+          "line": 0,
+          "token": "Greeter",
+          "scopes": [
+            "entity.name.type.class.elixir"
+          ]
+        },
+        {
+          "line": 1,
+          "token": "#",
+          "scopes": [
+            "comment.line.number-sign.elixir"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "hello",
+          "scopes": [
+            "entity.name.function.public.elixir"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "#{",
+          "scopes": [
+            "meta.embedded.line.elixir"
+          ]
+        },
+        {
+          "line": 3,
+          "token": "max",
+          "scopes": [
+            "constant.other.symbol.elixir"
+          ]
+        }
+      ]
+    },
+    {
+      "languageId": "graphql",
+      "title": "GraphQL query with a variable",
+      "text": "# fetch a user\nquery GetUser($id: ID!) {\n  user(id: $id) { name }\n}\n",
+      "expect": [
+        {
+          "line": 0,
+          "token": "# fetch a user",
+          "scopes": [
+            "comment.line.graphql.js"
+          ]
+        },
+        {
+          "line": 1,
+          "token": "query",
+          "scopes": [
+            "keyword.operation.graphql"
+          ]
+        },
+        {
+          "line": 1,
+          "token": "GetUser",
+          "scopes": [
+            "entity.name.function.graphql"
+          ]
+        },
+        {
+          "line": 1,
+          "token": "ID",
+          "scopes": [
+            "support.type.builtin.graphql"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "id",
+          "scopes": [
+            "variable.parameter.graphql"
+          ]
+        }
+      ]
+    },
+    {
+      "languageId": "proto",
+      "title": "Protocol Buffers message",
+      "text": "syntax = \"proto3\";\n// A person\nmessage Person {\n  string name = 1;\n}\n",
+      "expect": [
+        {
+          "line": 0,
+          "token": "syntax",
+          "scopes": [
+            "keyword.other.proto"
+          ]
+        },
+        {
+          "line": 1,
+          "token": "//",
+          "scopes": [
+            "comment.line.double-slash.proto"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "Person",
+          "scopes": [
+            "entity.name.class.message.proto"
+          ]
+        },
+        {
+          "line": 3,
+          "token": "string",
+          "scopes": [
+            "storage.type.proto"
+          ]
+        },
+        {
+          "line": 3,
+          "token": "1",
+          "scopes": [
+            "constant.numeric.proto"
+          ]
+        }
+      ]
+    },
+    {
+      "languageId": "hcl",
+      "title": "HCL resource block",
+      "text": "# server\nresource \"aws_instance\" \"web\" {\n  ami   = \"ami-123\"\n  count = 2\n}\n",
+      "expect": [
+        {
+          "line": 0,
+          "token": "#",
+          "scopes": [
+            "comment.line.number-sign.hcl"
+          ]
+        },
+        {
+          "line": 1,
+          "token": "resource",
+          "scopes": [
+            "entity.name.type.hcl"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "ami",
+          "scopes": [
+            "variable.other.readwrite.hcl"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "ami-123",
+          "scopes": [
+            "string.quoted.double.hcl"
+          ]
+        },
+        {
+          "line": 3,
+          "token": "2",
+          "scopes": [
+            "constant.numeric.integer.hcl"
+          ]
+        }
+      ]
+    },
+    {
+      "languageId": "apex",
+      "title": "Apex class with a method",
+      "text": "public class Greeter {\n  // greet\n  public String greet(String name) { return 'Hi ' + name; }\n}\n",
+      "expect": [
+        {
+          "line": 0,
+          "token": "public",
+          "scopes": [
+            "storage.modifier.apex"
+          ]
+        },
+        {
+          "line": 0,
+          "token": "Greeter",
+          "scopes": [
+            "entity.name.type.class.apex"
+          ]
+        },
+        {
+          "line": 1,
+          "token": "//",
+          "scopes": [
+            "comment.line.double-slash.apex"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "greet",
+          "scopes": [
+            "entity.name.function.apex"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "return",
+          "scopes": [
+            "keyword.control.flow.return.apex"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "Hi",
+          "scopes": [
+            "string.quoted.single.apex"
+          ]
+        }
+      ]
+    },
+    {
+      "languageId": "azcli",
+      "title": "Azure CLI command with options",
+      "text": "# make a group\naz group create --name demo --location westus\n",
+      "expect": [
+        {
+          "line": 0,
+          "token": "# make a group",
+          "scopes": [
+            "comment.line.hash.azcli"
+          ]
+        },
+        {
+          "line": 1,
+          "token": "az group create",
+          "scopes": [
+            "storage.type.azcli"
+          ]
+        },
+        {
+          "line": 1,
+          "token": "--name",
+          "scopes": [
+            "variable.other.azcli"
+          ]
+        },
+        {
+          "line": 1,
+          "token": "demo",
+          "scopes": [
+            "string.unquoted.azcli"
+          ]
+        }
+      ]
+    },
+    {
+      "languageId": "bicep",
+      "title": "Bicep parameter and resource",
+      "text": "// storage\nparam location string = 'westus'\nresource sa 'Microsoft.Storage/storageAccounts@2023-01-01' = {\n  name: 'demo'\n}\n",
+      "expect": [
+        {
+          "line": 0,
+          "token": "// storage",
+          "scopes": [
+            "comment.line.double-slash.bicep"
+          ]
+        },
+        {
+          "line": 1,
+          "token": "param",
+          "scopes": [
+            "keyword.control.declaration.bicep"
+          ]
+        },
+        {
+          "line": 1,
+          "token": "westus",
+          "scopes": [
+            "string.quoted.single.bicep"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "resource",
+          "scopes": [
+            "keyword.control.declaration.bicep"
+          ]
+        },
+        {
+          "line": 3,
+          "token": "name",
+          "scopes": [
+            "variable.other.property.bicep"
+          ]
+        }
+      ]
+    },
+    {
+      "languageId": "cameligo",
+      "title": "CameLIGO type and function",
+      "text": "(* storage *)\ntype storage = int\nlet add (a : int) (b : int) : int = a + b\n",
+      "expect": [
+        {
+          "line": 0,
+          "token": "(*",
+          "scopes": [
+            "comment.block.mligo"
+          ]
+        },
+        {
+          "line": 1,
+          "token": "type",
+          "scopes": [
+            "keyword.other.mligo"
+          ]
+        },
+        {
+          "line": 1,
+          "token": "storage",
+          "scopes": [
+            "entity.name.type.mligo"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "let",
+          "scopes": [
+            "keyword.other.mligo"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "int",
+          "scopes": [
+            "entity.name.type.mligo"
+          ]
+        }
+      ]
+    },
+    {
+      "languageId": "cypher",
+      "title": "Cypher match and return",
+      "text": "// people\nMATCH (p:Person {name: 'Ann'})\nRETURN p.name LIMIT 5\n",
+      "expect": [
+        {
+          "line": 0,
+          "token": "// people",
+          "scopes": [
+            "comment.line.double-slash.cypher"
+          ]
+        },
+        {
+          "line": 1,
+          "token": "MATCH",
+          "scopes": [
+            "keyword.control.clause.cypher"
+          ]
+        },
+        {
+          "line": 1,
+          "token": "Ann",
+          "scopes": [
+            "string.quoted.single.cypher"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "RETURN",
+          "scopes": [
+            "keyword.control.clause.cypher"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "5",
+          "scopes": [
+            "constant.numeric.cypher"
+          ]
+        }
+      ]
+    },
+    {
+      "languageId": "ecl",
+      "title": "ECL record and output",
+      "text": "// people\nPerson := RECORD\n  STRING20 name;\nEND;\nOUTPUT('hi');\n",
+      "expect": [
+        {
+          "line": 0,
+          "token": "// people",
+          "scopes": [
+            "comment.line.ecl"
+          ]
+        },
+        {
+          "line": 1,
+          "token": "RECORD",
+          "scopes": [
+            "entity.name.function.ecl"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "STRING20",
+          "scopes": [
+            "entity.name.type.ecl"
+          ]
+        },
+        {
+          "line": 3,
+          "token": "END",
+          "scopes": [
+            "keyword.other.ecl"
+          ]
+        },
+        {
+          "line": 4,
+          "token": "hi",
+          "scopes": [
+            "string.single.ecl"
+          ]
+        }
+      ]
+    },
+    {
+      "languageId": "freemarker2",
+      "title": "FreeMarker directive and interpolation",
+      "text": "<#-- greeting -->\n<#if user??>\n  Hello ${user.name}!\n</#if>\n",
+      "expect": [
+        {
+          "line": 0,
+          "token": "<#--",
+          "scopes": [
+            "comment.block.ftl"
+          ]
+        },
+        {
+          "line": 1,
+          "token": "if",
+          "scopes": [
+            "keyword.control.ftl"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "${",
+          "scopes": [
+            "punctuation.definition.interpolation.ftl"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "user.name",
+          "scopes": [
+            "variable.other.interpolation.ftl"
+          ]
+        }
+      ]
+    },
+    {
+      "languageId": "liquid",
+      "title": "Liquid loop with an HTML tag and a filter",
+      "text": "{% comment %}list{% endcomment %}\n{% for item in items %}\n  <li>{{ item.title | upcase }}</li>\n{% endfor %}\n",
+      "expect": [
+        {
+          "line": 0,
+          "token": "list",
+          "scopes": [
+            "comment.block.liquid"
+          ]
+        },
+        {
+          "line": 1,
+          "token": "for",
+          "scopes": [
+            "keyword.control.for.liquid"
+          ]
+        },
+        {
+          "line": 1,
+          "token": "items",
+          "scopes": [
+            "variable.other.liquid"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "li",
+          "scopes": [
+            "entity.name.tag.html"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "upcase",
+          "scopes": [
+            "support.function.liquid"
+          ]
+        },
+        {
+          "line": 3,
+          "token": "endfor",
+          "scopes": [
+            "keyword.control.loop.liquid"
+          ]
+        }
+      ]
+    },
+    {
+      "languageId": "pascal",
+      "title": "Pascal program with a comment",
+      "text": "program Hello;\n{ greet }\nbegin\n  writeln('Hi');\nend.\n",
+      "expect": [
+        {
+          "line": 0,
+          "token": "program",
+          "scopes": [
+            "keyword.pascal"
+          ]
+        },
+        {
+          "line": 1,
+          "token": "greet",
+          "scopes": [
+            "comment.block.pascal.two"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "begin",
+          "scopes": [
+            "keyword.pascal"
+          ]
+        },
+        {
+          "line": 3,
+          "token": "Hi",
+          "scopes": [
+            "string.quoted.single.pascal"
+          ]
+        }
+      ]
+    },
+    {
+      "languageId": "pascaligo",
+      "title": "PascaLIGO function and constant",
+      "text": "// add\nfunction add (const a : int; const b : int) : int is a + b\nconst x : string = \"hi\"\n",
+      "expect": [
+        {
+          "line": 0,
+          "token": "//",
+          "scopes": [
+            "comment.block.ligo"
+          ]
+        },
+        {
+          "line": 1,
+          "token": "function",
+          "scopes": [
+            "keyword.other.ligo"
+          ]
+        },
+        {
+          "line": 1,
+          "token": "add",
+          "scopes": [
+            "entity.name.function.ligo"
+          ]
+        },
+        {
+          "line": 1,
+          "token": "int",
+          "scopes": [
+            "entity.name.type.ligo"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "hi",
+          "scopes": [
+            "string.quoted.double.ligo"
+          ]
+        }
+      ]
+    },
+    {
+      "languageId": "powerquery",
+      "title": "Power Query let expression",
+      "text": "// load\nlet\n  Source = Csv.Document(\"a,b\"),\n  Count = 3\nin\n  Source\n",
+      "expect": [
+        {
+          "line": 0,
+          "token": "// load",
+          "scopes": [
+            "comment.line.double-slash.powerquery"
+          ]
+        },
+        {
+          "line": 1,
+          "token": "let",
+          "scopes": [
+            "keyword.other.powerquery"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "Source",
+          "scopes": [
+            "entity.name.powerquery"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "a,b",
+          "scopes": [
+            "string.quoted.double.powerquery"
+          ]
+        },
+        {
+          "line": 3,
+          "token": "3",
+          "scopes": [
+            "constant.numeric.integer.powerquery"
+          ]
+        }
+      ]
+    },
+    {
+      "languageId": "qsharp",
+      "title": "Q# namespace with an operation",
+      "text": "namespace Demo {\n  // entry\n  operation Main() : Unit {\n    let n = 3;\n    Message(\"hi\");\n  }\n}\n",
+      "expect": [
+        {
+          "line": 0,
+          "token": "namespace",
+          "scopes": [
+            "keyword.other.namespace.qsharp"
+          ]
+        },
+        {
+          "line": 1,
+          "token": "//",
+          "scopes": [
+            "comment.line.double-slash.qsharp"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "operation",
+          "scopes": [
+            "keyword.other.callable.qsharp"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "Main",
+          "scopes": [
+            "entity.name.function.qsharp"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "Unit",
+          "scopes": [
+            "storage.type.qsharp"
+          ]
+        },
+        {
+          "line": 4,
+          "token": "hi",
+          "scopes": [
+            "string.quoted.double.qsharp"
+          ]
+        }
+      ]
+    },
+    {
+      "languageId": "scheme",
+      "title": "Scheme procedure definition",
+      "text": "; square\n(define (square x) (* x x))\n(display \"hi\")\n",
+      "expect": [
+        {
+          "line": 0,
+          "token": ";",
+          "scopes": [
+            "comment.line.semicolon.scheme"
+          ]
+        },
+        {
+          "line": 1,
+          "token": "define",
+          "scopes": [
+            "keyword.control.scheme"
+          ]
+        },
+        {
+          "line": 1,
+          "token": "square",
+          "scopes": [
+            "entity.name.function.scheme"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "display",
+          "scopes": [
+            "support.function.general.scheme"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "hi",
+          "scopes": [
+            "string.quoted.double.scheme"
+          ]
+        }
+      ]
+    },
+    {
+      "languageId": "sol",
+      "title": "Solidity contract with a function",
+      "text": "pragma solidity ^0.8.0;\n// token\ncontract Token {\n  uint256 public total = 10;\n  function mint(address to) public returns (bool) { return true; }\n}\n",
+      "expect": [
+        {
+          "line": 0,
+          "token": "pragma",
+          "scopes": [
+            "keyword.control.pragma"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "contract",
+          "scopes": [
+            "storage.type.contract"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "Token",
+          "scopes": [
+            "entity.name.type.contract"
+          ]
+        },
+        {
+          "line": 3,
+          "token": "uint256",
+          "scopes": [
+            "support.type.primitive"
+          ]
+        },
+        {
+          "line": 4,
+          "token": "mint",
+          "scopes": [
+            "entity.name.function"
+          ]
+        },
+        {
+          "line": 4,
+          "token": "true",
+          "scopes": [
+            "constant.language.boolean"
+          ]
+        }
+      ]
+    },
+    {
+      "languageId": "systemverilog",
+      "title": "SystemVerilog module with an always_ff block",
+      "text": "// counter\nmodule counter(input logic clk, output logic [3:0] q);\n  always_ff @(posedge clk) q <= q + 1;\nendmodule\n",
+      "expect": [
+        {
+          "line": 0,
+          "token": "//",
+          "scopes": [
+            "comment.line.double-slash.systemverilog"
+          ]
+        },
+        {
+          "line": 1,
+          "token": "module",
+          "scopes": [
+            "keyword.control.systemverilog"
+          ]
+        },
+        {
+          "line": 1,
+          "token": "counter",
+          "scopes": [
+            "entity.name.type.module.systemverilog"
+          ]
+        },
+        {
+          "line": 1,
+          "token": "logic",
+          "scopes": [
+            "storage.type.vector.systemverilog"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "always_ff",
+          "scopes": [
+            "keyword.control.systemverilog"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "1",
+          "scopes": [
+            "constant.numeric.decimal.systemverilog"
+          ]
+        }
+      ]
+    },
+    {
+      "languageId": "verilog",
+      "title": "Verilog module with a continuous assignment",
+      "text": "// and gate\nmodule gate(input a, input b, output y);\n  assign y = a & b;\nendmodule\n",
+      "expect": [
+        {
+          "line": 0,
+          "token": "//",
+          "scopes": [
+            "comment.line.double-slash.verilog"
+          ]
+        },
+        {
+          "line": 1,
+          "token": "module",
+          "scopes": [
+            "storage.type.module.verilog"
+          ]
+        },
+        {
+          "line": 1,
+          "token": "gate",
+          "scopes": [
+            "entity.name.type.module.verilog"
+          ]
+        },
+        {
+          "line": 1,
+          "token": "input",
+          "scopes": [
+            "keyword.other.verilog"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "assign",
+          "scopes": [
+            "keyword.other.verilog"
+          ]
+        }
+      ]
+    },
+    {
+      "languageId": "tcl",
+      "title": "Tcl procedure with a quoted variable",
+      "text": "# greet\nproc greet {name} {\n  puts \"Hi $name\"\n}\nset n 3\n",
+      "expect": [
+        {
+          "line": 0,
+          "token": "# greet",
+          "scopes": [
+            "comment.line.tcl"
+          ]
+        },
+        {
+          "line": 1,
+          "token": "proc",
+          "scopes": [
+            "storage.type.function.tcl"
+          ]
+        },
+        {
+          "line": 1,
+          "token": "greet",
+          "scopes": [
+            "entity.name.function.tcl"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "Hi",
+          "scopes": [
+            "string.quoted.double.tcl"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "$name",
+          "scopes": [
+            "variable.other.tcl"
+          ]
+        }
+      ]
+    },
+    {
+      "languageId": "twig",
+      "title": "Twig loop with an HTML tag and a filter",
+      "text": "{# list #}\n{% for user in users %}\n  <li>{{ user.name|upper }}</li>\n{% endfor %}\n",
+      "expect": [
+        {
+          "line": 0,
+          "token": "{#",
+          "scopes": [
+            "comment.block.twig"
+          ]
+        },
+        {
+          "line": 1,
+          "token": "for",
+          "scopes": [
+            "keyword.control.twig"
+          ]
+        },
+        {
+          "line": 1,
+          "token": "users",
+          "scopes": [
+            "variable.other.twig"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "li",
+          "scopes": [
+            "entity.name.tag.inline.any.html"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "upper",
+          "scopes": [
+            "support.function.twig"
+          ]
+        },
+        {
+          "line": 3,
+          "token": "endfor",
+          "scopes": [
+            "keyword.control.twig"
+          ]
+        }
+      ]
+    },
+    {
+      "languageId": "typespec",
+      "title": "TypeSpec import and model",
+      "text": "// pets\nimport \"@typespec/http\";\nmodel Pet {\n  name: string;\n}\n",
+      "expect": [
+        {
+          "line": 0,
+          "token": "// pets",
+          "scopes": [
+            "comment.line.double-slash.tsp"
+          ]
+        },
+        {
+          "line": 1,
+          "token": "import",
+          "scopes": [
+            "keyword.other.tsp"
+          ]
+        },
+        {
+          "line": 1,
+          "token": "@typespec/http",
+          "scopes": [
+            "string.quoted.double.tsp"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "Pet",
+          "scopes": [
+            "entity.name.type.tsp"
+          ]
+        },
+        {
+          "line": 3,
+          "token": "name",
+          "scopes": [
+            "variable.name.tsp"
+          ]
+        },
+        {
+          "line": 3,
+          "token": "string",
+          "scopes": [
+            "entity.name.type.tsp"
+          ]
+        }
+      ]
+    },
+    {
+      "languageId": "wgsl",
+      "title": "WGSL vertex entry point",
+      "text": "// vertex\n@vertex\nfn main(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {\n  return vec4<f32>(0.0, 0.0, 0.0, 1.0);\n}\n",
+      "expect": [
+        {
+          "line": 0,
+          "token": "// vertex",
+          "scopes": [
+            "comment.line.double-slash.wgsl"
+          ]
+        },
+        {
+          "line": 1,
+          "token": "vertex",
+          "scopes": [
+            "entity.name.attribute.wgsl"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "fn",
+          "scopes": [
+            "keyword.other.fn.wgsl"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "main",
+          "scopes": [
+            "entity.name.function.wgsl"
+          ]
+        },
+        {
+          "line": 2,
+          "token": "u32",
+          "scopes": [
+            "storage.type.wgsl"
+          ]
+        },
+        {
+          "line": 3,
+          "token": "1.0",
+          "scopes": [
+            "constant.numeric.float.wgsl"
           ]
         }
       ]

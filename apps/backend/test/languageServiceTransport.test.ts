@@ -112,6 +112,28 @@ describe("production LSP transport", () => {
     }
   });
 
+  it("parses a frame delivered one byte at a time", async () => {
+    const child = new EventEmitter();
+    const stdout = new PassThrough();
+    const stdin = new Writable({ write(_chunk, _encoding, callback) { callback(); } });
+    const peer = Object.assign(child, { stdin, stdout, stderr: new PassThrough(), kill: () => true });
+    const lsp = new LspStdioClient({
+      command: "fixture", args: [], cwd: "/tmp", env: {}, limits: DEFAULT_LANGUAGE_SERVICE_LIMITS,
+      spawner: { spawn: () => peer as unknown as ChildProcessWithoutNullStreams },
+      handlers: { onNotification: () => undefined, onFatal: () => undefined }
+    });
+    try {
+      const request = lsp.requestWithHandle("test", {}, 1_000);
+      const body = Buffer.from(JSON.stringify({ jsonrpc: "2.0", id: request.id, result: { answer: "é".repeat(40) } }), "utf8");
+      const frame = Buffer.concat([Buffer.from(`Content-Length: ${body.byteLength}\r\n\r\n`, "ascii"), body]);
+      for (const byte of frame) stdout.emit("data", Buffer.from([byte]));
+      await expect(request.promise).resolves.toEqual({ answer: "é".repeat(40) });
+    } finally {
+      lsp.dispose("test complete", true);
+      stdin.destroy();
+    }
+  });
+
   it("terminates a stalled reader before queued document updates exceed four MiB", () => {
     const { lsp, stdin, state } = stalledReader();
     try {

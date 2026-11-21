@@ -1,7 +1,7 @@
 import { isAbsolute } from "node:path";
 import { z } from "zod";
 import { booleanEnv, optionalEnv } from "../../config/env";
-import type { LanguageServiceFeatureKind } from "../../domain/languageService";
+import { LANGUAGE_SERVICE_FEATURE_KINDS, type LanguageServiceFeatureKind } from "../../domain/languageService";
 import { logger } from "../../logging/logger";
 import { admittedLanguageServiceExecutable } from "./executable";
 import {
@@ -39,13 +39,7 @@ const projectMarkerSchema = z.object({
     });
   }
 });
-const featureKindSchema = z.enum([
-  "completion",
-  "hover",
-  "definition",
-  "document_symbols",
-  "semantic_tokens"
-]);
+const featureKindSchema = z.enum(LANGUAGE_SERVICE_FEATURE_KINDS);
 const environmentGrantSchema = z.string().refine(
   isGrantableLanguageServiceEnvironmentName,
   "environment name is not grantable"
@@ -60,7 +54,7 @@ const adapterDefinitionSchema = z.object({
   languageIds: z.array(languageIdSchema).min(1).max(16),
   projectMarkers: z.array(projectMarkerSchema).max(16).default([]),
   standaloneWorkspaceRoot: z.boolean(),
-  featureKinds: z.array(featureKindSchema).min(1).max(5),
+  featureKinds: z.array(featureKindSchema).min(1).max(LANGUAGE_SERVICE_FEATURE_KINDS.length),
   envGrants: z.array(environmentGrantSchema).max(16).default([])
 }).strict().superRefine((definition, context) => {
   requireUnique(definition.languageIds, "languageIds", context);

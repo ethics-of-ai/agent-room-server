@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { languageServiceClientFrameSchema } from "../src/domain/languageServiceSchemas";
-import { normalizeDiagnostics, normalizeFeatureResult } from "../src/editor/languageServices/normalize";
+import { normalizeFeatureResult } from "../src/editor/languageServices/featureTable";
+import { normalizeDiagnostics } from "../src/editor/languageServices/normalize";
 import { clampUtf8, validPosition, validRange } from "../src/editor/languageServices/text";
 
 const roots: string[] = [];

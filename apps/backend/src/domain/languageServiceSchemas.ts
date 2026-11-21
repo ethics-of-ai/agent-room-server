@@ -16,16 +16,11 @@ import type {
   LanguageServiceServerFrame,
   LanguageServiceStatusFrame
 } from "./languageService";
+import { LANGUAGE_SERVICE_FEATURE_KINDS } from "./languageService";
 
 const boundedUtf8 = (maxBytes: number) => boundedUtf8String(maxBytes, `Must be at most ${maxBytes} UTF-8 bytes`);
 
-const languageServiceFeatureKindSchema: z.ZodType<LanguageServiceFeatureKind> = z.enum([
-  "completion",
-  "hover",
-  "definition",
-  "document_symbols",
-  "semantic_tokens"
-]);
+const languageServiceFeatureKindSchema: z.ZodType<LanguageServiceFeatureKind> = z.enum(LANGUAGE_SERVICE_FEATURE_KINDS);
 
 const languageServicePositionSchema: z.ZodType<LanguageServicePosition> = z.object({
   line: z.number().int().nonnegative(),
@@ -161,7 +156,7 @@ const languageServiceStatusFrameSchema = z.object({
   clientVersion: clientVersionSchema,
   service: z.object({ id: boundedUtf8(64), displayName: boundedUtf8(128) }).strict(),
   readiness: languageServiceReadinessSchema,
-  featureKinds: z.array(languageServiceFeatureKindSchema).max(5),
+  featureKinds: z.array(languageServiceFeatureKindSchema).max(LANGUAGE_SERVICE_FEATURE_KINDS.length),
   project: z.object({ root: boundedUtf8(1024), marker: boundedUtf8(255).optional() }).strict().optional(),
   semanticTokenLegend: z.object({
     tokenTypes: z.array(boundedUtf8(64)).max(128),

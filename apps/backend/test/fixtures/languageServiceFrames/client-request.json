@@ -1,0 +1,10 @@
+{
+  "type": "request",
+  "requestId": "editor-request-1",
+  "clientVersion": 2,
+  "kind": "completion",
+  "position": {
+    "line": 0,
+    "character": 4
+  }
+}

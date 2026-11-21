@@ -654,17 +654,8 @@ public struct APIClient {
         _ = try await requestData(["api", "agent-sessions", sessionId], method: "DELETE")
     }
 
-    /// Fetch the backend-served editor language catalog manifest. The
-    /// editor injects these assets over its no-network bridge; when the backend has
-    /// no catalog (404) the client falls back to its bundled editor assets.
-    public func fetchEditorCatalog() async throws -> EditorCatalogManifest {
-        let response: EditorCatalogResponse = try await request(["api", "editor", "catalog"])
-        return response.catalog
-    }
-
-    /// Fetch one catalog blob (a grammar `.tmLanguage.json` or the Oniguruma
-    /// `.wasm`) as raw bytes. The caller verifies the bytes against the manifest's
-    /// `sha256` before use.
+    /// Fetch one catalog blob, a grammar `.tmLanguage.json`, as raw bytes. The caller
+    /// verifies the bytes against the manifest's `sha256` before use.
     public func fetchEditorCatalogAsset(path: String) async throws -> Data {
         try await requestData(
             ["api", "editor", "catalog", "asset"],

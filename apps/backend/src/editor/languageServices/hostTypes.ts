@@ -48,6 +48,8 @@ export interface ServiceInstance {
   healthySince?: number;
   terminalFailure: boolean;
   idleTimer?: NodeJS.Timeout;
+  /** When the instance last went idle, for evicting the least recently used at a cap. */
+  idleSince?: number;
   semanticTokenLegend?: { tokenTypes: string[]; tokenModifiers: string[] };
 }
 

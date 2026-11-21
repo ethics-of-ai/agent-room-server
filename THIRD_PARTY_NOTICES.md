@@ -128,24 +128,57 @@ the backend serves to editor clients. The bundled third-party syntax data is:
 - Vue grammars and its language configuration from `vuejs/language-tools`,
   under MIT;
 - the MDX grammar copied as JSON from `shikijs/textmate-grammars-themes`, with
-  the grammar's MIT terms from `wooorm/markdown-tm-language`; and
-- the MDX language configuration from `mdx-js/mdx-analyzer`, under MIT.
+  the grammar's MIT terms from `wooorm/markdown-tm-language`;
+- the MDX language configuration from `mdx-js/mdx-analyzer`, under MIT; and
+- the grammars, and where the upstream ships one the language configuration,
+  for the languages in the table below.
+
+| Languages | Source | Terms | License file |
+| --- | --- | --- | --- |
+| Apex | `forcedotcom/apex-tmLanguage`, copied as JSON from `shikijs/textmate-grammars-themes` | BSD-3-Clause | [`apex-tmlanguage.txt`](apps/backend/catalog-assets/grammars/LICENSES/apex-tmlanguage.txt) |
+| Azure CLI | `microsoft/vscode-azurecli`, with its language configuration | MIT | [`vscode-azurecli.txt`](apps/backend/catalog-assets/grammars/LICENSES/vscode-azurecli.txt) |
+| Bicep | `Azure/bicep`, copied as JSON from `shikijs/textmate-grammars-themes`, with its language configuration | MIT | [`bicep.txt`](apps/backend/catalog-assets/grammars/LICENSES/bicep.txt) |
+| CameLIGO | `ligolang/ligo`, with its language configuration | MIT | [`ligo.txt`](apps/backend/catalog-assets/grammars/LICENSES/ligo.txt) |
+| Cypher | `adam-cowley/neo4j-vscode`, copied as JSON from `shikijs/textmate-grammars-themes`, with its language configuration | MIT | [`neo4j-vscode.txt`](apps/backend/catalog-assets/grammars/LICENSES/neo4j-vscode.txt) |
+| ECL | `hpcc-systems/ecl-tmLanguage`, with its language configuration | Apache-2.0 | [`ecl-tmlanguage.txt`](apps/backend/catalog-assets/grammars/LICENSES/ecl-tmlanguage.txt) |
+| Elixir | `elixir-editors/elixir-tmbundle`, copied as JSON from `shikijs/textmate-grammars-themes` | Apache-2.0 | [`elixir-tmbundle.txt`](apps/backend/catalog-assets/grammars/LICENSES/elixir-tmbundle.txt) |
+| FreeMarker | `Toivon1/freemarker-vscode-formatter` | MIT | [`freemarker-vscode-formatter.txt`](apps/backend/catalog-assets/grammars/LICENSES/freemarker-vscode-formatter.txt) |
+| GraphQL | `prisma-labs/vscode-graphql`, with its language configuration | MIT | [`vscode-graphql.txt`](apps/backend/catalog-assets/grammars/LICENSES/vscode-graphql.txt) |
+| HCL | `hashicorp/syntax` | MPL-2.0 | [`hashicorp-syntax.txt`](apps/backend/catalog-assets/grammars/LICENSES/hashicorp-syntax.txt) |
+| Kotlin | `fwcd/vscode-kotlin`, with its language configuration | MIT | [`vscode-kotlin.txt`](apps/backend/catalog-assets/grammars/LICENSES/vscode-kotlin.txt) |
+| Liquid | `Shopify/liquid-tm-grammar` | MIT | [`liquid-tm-grammar.txt`](apps/backend/catalog-assets/grammars/LICENSES/liquid-tm-grammar.txt) |
+| Pascal | `alefragnani/vscode-language-pascal`, copied as JSON from `shikijs/textmate-grammars-themes`, with its language configuration | MIT | [`vscode-language-pascal.txt`](apps/backend/catalog-assets/grammars/LICENSES/vscode-language-pascal.txt) |
+| PascaLIGO | `ligolang/ligo`, with its language configuration | MIT | [`ligo-pascaligo.txt`](apps/backend/catalog-assets/grammars/LICENSES/ligo-pascaligo.txt) |
+| Power Query | `microsoft/powerquery-language` | MIT | [`powerquery-language.txt`](apps/backend/catalog-assets/grammars/LICENSES/powerquery-language.txt) |
+| Protocol Buffers | `zxh0/vscode-proto3` | MIT | [`vscode-proto3.txt`](apps/backend/catalog-assets/grammars/LICENSES/vscode-proto3.txt) |
+| Q# | `microsoft/qsharp`, with its language configuration | MIT | [`qsharp.txt`](apps/backend/catalog-assets/grammars/LICENSES/qsharp.txt) |
+| Scala | `scala/vscode-scala-syntax`, with its language configuration | MIT | [`vscode-scala-syntax.txt`](apps/backend/catalog-assets/grammars/LICENSES/vscode-scala-syntax.txt) |
+| Scheme | `sjhuangx/vscode-scheme`, copied as JSON from `shikijs/textmate-grammars-themes`, with its language configuration | MIT | [`vscode-scheme.txt`](apps/backend/catalog-assets/grammars/LICENSES/vscode-scheme.txt) |
+| Solidity | `juanfranblanco/vscode-solidity`, with its language configuration | MIT | [`vscode-solidity.txt`](apps/backend/catalog-assets/grammars/LICENSES/vscode-solidity.txt) |
+| SystemVerilog, Verilog, Tcl | `mshr-h/vscode-verilog-hdl-support`, with their language configurations | MIT | [`vscode-verilog-hdl-support.txt`](apps/backend/catalog-assets/grammars/LICENSES/vscode-verilog-hdl-support.txt) |
+| Twig | `mblode/vscode-twig-language-2`, copied as JSON from `shikijs/textmate-grammars-themes`, with its language configuration | MIT | [`vscode-twig-language-2.txt`](apps/backend/catalog-assets/grammars/LICENSES/vscode-twig-language-2.txt) |
+| TypeSpec | `microsoft/typespec` | MIT | [`typespec.txt`](apps/backend/catalog-assets/grammars/LICENSES/typespec.txt) |
+| WGSL | `PolyMeilex/vscode-wgsl`, with its language configuration | MIT | [`vscode-wgsl.txt`](apps/backend/catalog-assets/grammars/LICENSES/vscode-wgsl.txt) |
 
 The exact refs and source paths are in
 [`apps/backend/catalog-assets/grammars/PROVENANCE.md`](apps/backend/catalog-assets/grammars/PROVENANCE.md).
 The complete terms travel with the catalog as
 [`vscode.txt`](apps/backend/catalog-assets/grammars/LICENSES/vscode.txt),
 [`vue.txt`](apps/backend/catalog-assets/grammars/LICENSES/vue.txt),
-[`mdx.txt`](apps/backend/catalog-assets/grammars/LICENSES/mdx.txt), and
-[`mdx-analyzer.txt`](apps/backend/catalog-assets/grammars/LICENSES/mdx-analyzer.txt).
+[`mdx.txt`](apps/backend/catalog-assets/grammars/LICENSES/mdx.txt),
+[`mdx-analyzer.txt`](apps/backend/catalog-assets/grammars/LICENSES/mdx-analyzer.txt),
+and the files the table names. The grammars copied from
+`shikijs/textmate-grammars-themes` keep their upstream's terms; that package's
+own notice lists the same sources.
 
-`onig.wasm` comes from `vscode-oniguruma` and is used by `vscode-textmate`.
-Their versions and source paths are in
-[`apps/backend/catalog-assets/vs-textmate/PROVENANCE.md`](apps/backend/catalog-assets/vs-textmate/PROVENANCE.md),
+The backend tests run the reference TextMate engine, `vscode-textmate` and
+`vscode-oniguruma` with its `onig.wasm`, vendored as a test fixture. Their
+versions and source paths are in
+[`apps/backend/test/fixtures/vs-textmate/PROVENANCE.md`](apps/backend/test/fixtures/vs-textmate/PROVENANCE.md),
 with the complete
-[`vscode-oniguruma` license](apps/backend/catalog-assets/vs-textmate/vscode-oniguruma.LICENSE.txt)
+[`vscode-oniguruma` license](apps/backend/test/fixtures/vs-textmate/vscode-oniguruma.LICENSE.txt)
 and
-[`vscode-textmate` license](apps/backend/catalog-assets/vs-textmate/vscode-textmate.LICENSE.md)
+[`vscode-textmate` license](apps/backend/test/fixtures/vs-textmate/vscode-textmate.LICENSE.md)
 beside it. `vscode-oniguruma` is MIT and retains the BSD terms of the Oniguruma
 project it builds on.
 

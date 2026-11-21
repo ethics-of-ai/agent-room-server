@@ -1,0 +1,7 @@
+{
+  "type": "open",
+  "path": "Sources/App.swift",
+  "languageId": "swift",
+  "clientVersion": 1,
+  "text": "let value = 1\n"
+}

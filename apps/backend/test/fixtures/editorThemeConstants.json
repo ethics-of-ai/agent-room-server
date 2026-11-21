@@ -1,0 +1,11 @@
+{
+  "$comment": "Theme facts the importer (scripts/editor-theme-convert.mjs) and the visionOS editor each hold. importEditorThemes.test.ts, the CodeEditorCore EditorThemeConstantsTests and the app's EditorThemeConstantsTests compare their copies with this file.",
+  "semanticTokenPrefix": "semantic.",
+  "semanticModifierOrder": ["readonly", "defaultLibrary"],
+  "baseCanvases": {
+    "vs": "#FFFFFE",
+    "vs-dark": "#1E1E1E",
+    "hc-black": "#000000",
+    "hc-light": "#FFFFFF"
+  }
+}

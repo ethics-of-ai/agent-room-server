@@ -1,6 +1,6 @@
 import Foundation
 
-/// One grammar binding in the served catalog: a Monaco languageId, its TextMate
+/// One grammar binding in the served catalog: an editor languageId, its TextMate
 /// scope, the grammar blob (by reference), and the VS Code language configuration
 /// inlined as raw (JSONC) text.
 public struct EditorCatalogGrammar: Codable, Hashable, Sendable {

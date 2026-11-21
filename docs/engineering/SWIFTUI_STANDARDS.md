@@ -19,6 +19,10 @@ the source of truth.
   `AgentRoomContracts.swift` reach 2,542 lines and 102 public types. The
   repository-wide source and test limits, exception ledger, and removal rule
   are defined in [File-size budgets](../architecture/ARCHITECTURE.md#file-size-budgets).
+- A vendored port keeps one file per upstream module, even when that module
+  holds several types, so a diff against the upstream source stays readable.
+  Its package manifest names the upstream version. The `TextMateTokenizer`
+  package, a port of `vscode-textmate`, is the one case today.
 - Extract large `body` implementations and `some View` helper properties into
   named `View` structs.
 - Keep button actions and async work in methods or state objects. View bodies

@@ -18,7 +18,7 @@ describe("editor catalog schemas", () => {
     const language = (id: string, extension: string) => ({
       id,
       displayName: id,
-      syntaxSource: "monaco" as const,
+      syntaxSource: "plaintext" as const,
       extensions: [extension]
     });
     expect(
@@ -36,6 +36,12 @@ describe("editor catalog schemas", () => {
       }).success
     ).toBe(false);
     expect(editorLanguageMapSchema.safeParse({ version: 4, languages: [language("alpha", "x")] }).success).toBe(false);
+    expect(
+      editorLanguageMapSchema.safeParse({
+        version: 3,
+        languages: [{ ...language("alpha", "x"), syntaxSource: "monaco" }]
+      }).success
+    ).toBe(false);
     expect(
       editorLanguageMapSchema.safeParse({
         version: 3,
@@ -136,7 +142,7 @@ describe("accepted editor catalog generations", () => {
       languages: Array.from({ length: editorCatalogBounds.languages + 1 }, (_, index) => ({
         id: `lang-${index}`,
         displayName: `Language ${index}`,
-        syntaxSource: "monaco",
+        syntaxSource: "plaintext",
         extensions: [`x${index}`]
       }))
     };

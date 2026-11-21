@@ -15,7 +15,7 @@ import type {
 } from "../../domain/languageService";
 import { isInside } from "../../util/pathBounding";
 import { indexableRelativePath } from "../../workspace/explorer/paths";
-import { clampUtf8, comparePositions, utf8Bytes, validRange } from "./text";
+import { clampUtf8, comparePositions, TextLines, utf8Bytes, validRange } from "./text";
 
 const completionKinds: LanguageServiceCompletionKind[] = [
   "text", "method", "function", "constructor", "field", "variable", "class", "interface",
@@ -37,7 +37,7 @@ function position(value: unknown): LanguageServicePosition | undefined {
     : undefined;
 }
 
-function range(value: unknown, text?: string): LanguageServiceRange | undefined {
+function range(value: unknown, text?: TextLines): LanguageServiceRange | undefined {
   const item = record(value);
   const start = position(item?.start);
   const end = position(item?.end);
@@ -85,7 +85,7 @@ function documentation(value: unknown): { value?: string; truncated: boolean } {
   return { value: clamped.value, truncated: clamped.truncated };
 }
 
-function normalizeCompletion(raw: unknown, text: string): { item?: LanguageServiceCompletion; truncated: boolean } {
+function normalizeCompletion(raw: unknown, text: TextLines): { item?: LanguageServiceCompletion; truncated: boolean } {
   const item = record(raw);
   if (!item || typeof item.label !== "string") return { truncated: true };
   if (item.command !== undefined || item.additionalTextEdits !== undefined || item.insertTextFormat === 2) {
@@ -117,7 +117,7 @@ function normalizeCompletion(raw: unknown, text: string): { item?: LanguageServi
   };
 }
 
-function normalizeCompletions(raw: unknown, text: string): LanguageServiceFeatureResult {
+export function normalizeCompletions(raw: unknown, text: TextLines): LanguageServiceFeatureResult {
   const source = Array.isArray(raw) ? raw : Array.isArray(record(raw)?.items) ? record(raw)?.items as unknown[] : [];
   const items: LanguageServiceCompletion[] = [];
   let truncated = source.length > 200;
@@ -130,7 +130,7 @@ function normalizeCompletions(raw: unknown, text: string): LanguageServiceFeatur
   return { kind: "completion", items, truncated };
 }
 
-function normalizeHover(raw: unknown, text: string): LanguageServiceFeatureResult {
+export function normalizeHover(raw: unknown, text: TextLines): LanguageServiceFeatureResult {
   const item = record(raw);
   if (!item) return { kind: "hover", hover: null, truncated: false };
   const contents = documentation(item.contents);
@@ -174,7 +174,7 @@ async function definitionLocation(
   }
 }
 
-async function normalizeDefinitions(raw: unknown, workspaceRoot: string): Promise<LanguageServiceFeatureResult> {
+export async function normalizeDefinitions(raw: unknown, workspaceRoot: string): Promise<LanguageServiceFeatureResult> {
   const source = raw === null ? [] : Array.isArray(raw) ? raw : [raw];
   const locations: LanguageServiceDefinition[] = [];
   const candidates = source.slice(0, 200);
@@ -195,7 +195,7 @@ async function normalizeDefinitions(raw: unknown, workspaceRoot: string): Promis
 
 function normalizeSymbol(
   raw: unknown,
-  text: string,
+  text: TextLines,
   depth: number,
   budget: { remaining: number; truncated: boolean }
 ): LanguageServiceDocumentSymbol | undefined {
@@ -223,7 +223,7 @@ function normalizeSymbol(
   return { name: name.value, kind: symbolKind(item.kind), range: symbolRange, selectionRange, children };
 }
 
-function normalizeSymbols(raw: unknown, text: string): LanguageServiceFeatureResult {
+export function normalizeSymbols(raw: unknown, text: TextLines): LanguageServiceFeatureResult {
   const source = Array.isArray(raw) ? raw : [];
   const budget = { remaining: 1_000, truncated: false };
   const symbols = source.flatMap((item) => {
@@ -233,7 +233,7 @@ function normalizeSymbols(raw: unknown, text: string): LanguageServiceFeatureRes
   return { kind: "document_symbols", symbols, truncated: budget.truncated };
 }
 
-function normalizeSemanticTokens(raw: unknown): LanguageServiceFeatureResult {
+export function normalizeSemanticTokens(raw: unknown): LanguageServiceFeatureResult {
   const source = record(raw)?.data;
   if (!Array.isArray(source)) return { kind: "semantic_tokens", tokens: { data: [] }, truncated: true };
   const data: number[] = [];
@@ -257,21 +257,9 @@ function normalizeSemanticTokens(raw: unknown): LanguageServiceFeatureResult {
   };
 }
 
-export async function normalizeFeatureResult(
-  kind: LanguageServiceFeatureKind,
-  raw: unknown,
-  context: { text: string; workspaceRoot: string }
-): Promise<LanguageServiceFeatureResult> {
-  switch (kind) {
-    case "completion": return normalizeCompletions(raw, context.text);
-    case "hover": return normalizeHover(raw, context.text);
-    case "definition": return normalizeDefinitions(raw, context.workspaceRoot);
-    case "document_symbols": return normalizeSymbols(raw, context.text);
-    case "semantic_tokens": return normalizeSemanticTokens(raw);
-  }
-}
-
-export function normalizeDiagnostics(raw: unknown, text: string): { diagnostics: LanguageServiceDiagnostic[]; truncated: boolean } {
+export function normalizeDiagnostics(raw: unknown, documentText: string): { diagnostics: LanguageServiceDiagnostic[]; truncated: boolean } {
+  // One line index for every range check in this set.
+  const text = TextLines.of(documentText);
   const source = Array.isArray(record(raw)?.diagnostics) ? record(raw)?.diagnostics as unknown[] : [];
   const diagnostics: LanguageServiceDiagnostic[] = [];
   let truncated = source.length > 500;
