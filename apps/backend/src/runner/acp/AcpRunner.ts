@@ -16,6 +16,7 @@ import {
   type RunnerMetadata
 } from "../AgentRunner";
 import { AsyncEventQueue } from "../shared/AsyncEventQueue";
+import { waitUntil } from "../shared/asyncUtils";
 import { commandAudit } from "../shared/commandAudit";
 import {
   PendingPermissionRequests,
@@ -44,6 +45,7 @@ import {
   restoredSessionResponseSchema,
   sessionNotificationSchema,
   setConfigOptionResponseSchema,
+  toolOutputText,
   updateText
 } from "./protocol";
 
@@ -113,22 +115,11 @@ interface ActiveTurn {
   outcome?: "succeeded" | "failed";
 }
 
-function toolOutputText(value: unknown): string | undefined {
-  if (typeof value === "string") return value;
-  if (value === undefined) return undefined;
-  // Values arrived through JSON.parse, so they are acyclic JSON data. Keep the
-  // guard because the mapper is still easiest to reason about as a total
-  // function if a future test or adapter path supplies an unexpected value.
-  try {
-    return JSON.stringify(value);
-  } catch {
-    return undefined;
-  }
-}
-
 export class AcpRunner implements AgentRunner {
   private readonly sessions: PersistentRunnerSessionHost<AcpSession>;
   private readonly activeTurns = new Map<string, AcpSession>();
+  // Runs still spawning or handshaking, mapped to whether a cancel arrived meanwhile.
+  private readonly startingRuns = new Map<string, boolean>();
   /**
    * Requests waiting for a human under the `ask` posture, keyed by the same
    * session key the host uses — so releasing a session releases its waits.
@@ -251,10 +242,18 @@ export class AcpRunner implements AgentRunner {
     return `${this.adapter.displayName} does not support image attachments`;
   }
 
-  async *run(input: AgentRunnerInput): AsyncIterable<AgentRunnerEvent> {
+  // Recorded before the caller reads an event: the service awaits a Git snapshot
+  // first, and until the turn registers `cancel` can only record a stop.
+  run(input: AgentRunnerInput): AsyncIterable<AgentRunnerEvent> {
+    this.startingRuns.set(input.runId, false);
+    return this.runTurn(input);
+  }
+
+  private async *runTurn(input: AgentRunnerInput): AsyncIterable<AgentRunnerEvent> {
     const startedAtMs = Date.now();
     const admitted = admitExecutable(this.adapter.command);
     if (!admitted.ok) {
+      this.startingRuns.delete(input.runId);
       throw new Error(`${this.adapter.displayName} is not runnable: ${admitted.reason}`);
     }
 
@@ -270,34 +269,21 @@ export class AcpRunner implements AgentRunner {
 
     const sessionKey = input.sessionId ?? input.runId;
     let session: AcpSession;
+    let promptContent: AcpPromptContentBlock[];
     try {
       session = this.sessions.acquire(sessionKey)
         ?? (await this.spawnSession(sessionKey, input.workspacePath, { probe: false }));
-    } catch (error) {
-      const message = redactSecrets(error instanceof Error ? error.message : String(error));
-      yield { type: "run_failed", error: message };
-      yield this.completedAudit(input, admitted.executable, startedAtMs, "failed");
-      return;
-    }
-
-    // After the handshake above, because that is what makes the agent's image
-    // advertisement known for a session whose first turn carried an attachment.
-    let promptContent: AcpPromptContentBlock[];
-    try {
+      // After the handshake above, because that is what makes the agent's image
+      // advertisement known for a session whose first turn carried an attachment.
       promptContent = await this.promptContent(session, input);
       await this.applyTurnSettings(session, input.settings);
     } catch (error) {
+      this.startingRuns.delete(input.runId);
       const message = redactSecrets(error instanceof Error ? error.message : String(error));
       yield { type: "run_failed", error: message };
       yield this.completedAudit(input, admitted.executable, startedAtMs, "failed");
       return;
     }
-
-    const queue = new AsyncEventQueue<AgentRunnerEvent>();
-    const turn: ActiveTurn = { runId: input.runId, queue, cancelled: false, settled: false };
-    session.activeTurn = turn;
-    this.activeTurns.set(input.runId, session);
-
     if (!session.announced) {
       session.announced = true;
       yield this.activity(
@@ -308,6 +294,24 @@ export class AcpRunner implements AgentRunner {
         { metadata: { cwd: input.workspacePath } }
       );
     }
+
+    // Read after the last await and yield, so no cancel can land between this
+    // check and the prompt. A missing entry means `dispose` ran meanwhile.
+    const cancelledWhileStarting = this.startingRuns.get(input.runId) !== false;
+    this.startingRuns.delete(input.runId);
+    if (cancelledWhileStarting) {
+      // No prompt was sent, so the agent did no work. The child keeps its
+      // completed handshake for the follow-up turn.
+      this.sessions.touch(session);
+      yield { type: "run_failed", error: `${this.adapter.displayName} turn cancelled` };
+      yield this.completedAudit(input, admitted.executable, startedAtMs, "failed");
+      return;
+    }
+
+    const queue = new AsyncEventQueue<AgentRunnerEvent>();
+    const turn: ActiveTurn = { runId: input.runId, queue, cancelled: false, settled: false };
+    session.activeTurn = turn;
+    this.activeTurns.set(input.runId, session);
 
     const prompt = session.client
       .request(
@@ -374,33 +378,23 @@ export class AcpRunner implements AgentRunner {
    * Cancel through the protocol first, kill only if that does not settle the
    * turn. The agent's own `session/cancel` settles the in-flight prompt with
    * `stopReason: "cancelled"`, so the ordinary path keeps the child — and its
-   * conversation — alive for the steering follow-up.
+   * conversation — alive for the steering follow-up. A run still starting has
+   * no prompt to cancel yet, so `run` ends it before sending one. The wait keeps
+   * a follow-up turn from spawning a second child beside the starting one.
    */
   async cancel(runId: string): Promise<void> {
+    if (this.startingRuns.has(runId)) {
+      this.startingRuns.set(runId, true);
+      await waitUntil(() => !this.startingRuns.has(runId), this.limits.cancelTimeoutMs);
+      return;
+    }
     const session = this.activeTurns.get(runId);
     const turn = session?.activeTurn;
     if (!session || !turn || turn.runId !== runId) return;
     turn.cancelled = true;
     session.client.notify("session/cancel", { sessionId: session.acpSessionId });
 
-    const settled = await Promise.race([
-      new Promise<boolean>((resolve) => {
-        const started = Date.now();
-        const poll = setInterval(() => {
-          if (turn.settled || Date.now() - started > this.limits.cancelTimeoutMs) {
-            clearInterval(poll);
-            resolve(turn.settled);
-          }
-        }, 50);
-        poll.unref?.();
-      }),
-      new Promise<boolean>((resolve) => {
-        const timer = setTimeout(() => resolve(turn.settled), this.limits.cancelTimeoutMs);
-        timer.unref?.();
-      })
-    ]);
-
-    if (!settled) {
+    if (!(await waitUntil(() => turn.settled, this.limits.cancelTimeoutMs))) {
       // Unresponsive to its own cancel. The child goes, but the host keeps the
       // agent session id, so the next turn resumes the conversation in a fresh
       // child rather than silently starting a new one.
@@ -442,6 +436,7 @@ export class AcpRunner implements AgentRunner {
     this.sessions.disposeAll();
     this.permissions.releaseAll();
     this.activeTurns.clear();
+    this.startingRuns.clear();
   }
 
   /**

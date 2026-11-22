@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { collectExternalScopes } from "../src/editor/editorCatalogAssembly";
 import { EditorCatalogStore } from "../src/editor/EditorCatalogStore";
 import { editorCatalogBounds } from "../src/editor/editorCatalogManifest";
-import { catalogAssetsDir, copyCatalog, repoRoot } from "./support/editorCatalogFixtures";
+import { catalogAssetsDir, catalogCopyTestTimeoutMs, copyCatalog, repoRoot } from "./support/editorCatalogFixtures";
 
 
 interface GrammarsIndex {
@@ -96,7 +96,7 @@ describe("the committed catalog's dependency records", () => {
   });
 });
 
-describe("dependency and injection validation", () => {
+describe("dependency and injection validation", { timeout: catalogCopyTestTimeoutMs }, () => {
   it("rejects a grammar index that is not schema 2", async () => {
     const catalog = await copyCatalog("agentroom-catalog-deps-");
     const index = await readIndex(catalog);

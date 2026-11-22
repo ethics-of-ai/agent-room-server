@@ -52,6 +52,7 @@ interface Fixture {
   languageId: string;
   text: string;
   positions: Record<"completion" | "hover" | "definition", { line: number; character: number }>;
+  initializeTimeoutMs: number;
 }
 
 function diagnosticsAfterOpen(client: LspStdioClient, timeoutMs = 10_000): Promise<unknown> {
@@ -88,7 +89,7 @@ async function exerciseServer(command: string, args: string[], fixture: Fixture)
       rootUri: pathToFileURL(fixture.root).toString(),
       workspaceFolders: [{ uri: pathToFileURL(fixture.root).toString(), name: "fixture" }],
       capabilities
-    }, 20_000)) as { capabilities?: Record<string, unknown> };
+    }, fixture.initializeTimeoutMs)) as { capabilities?: Record<string, unknown> };
     expect(initialized.capabilities).toBeTruthy();
     expect(initialized.capabilities?.completionProvider).toBeTruthy();
     expect(initialized.capabilities?.definitionProvider).toBeTruthy();
@@ -179,7 +180,10 @@ function swiftFixture(): Fixture {
       completion: { line: 7, character: 10 },
       hover: { line: 6, character: 18 },
       definition: { line: 6, character: 18 }
-    }
+    },
+    // SourceKit-LSP loads Package.swift before it answers. On a cold hosted macOS runner that
+    // took more than 20 s once, so this limit is wide.
+    initializeTimeoutMs: 45_000
   };
 }
 
@@ -205,7 +209,8 @@ function typescriptFixture(): Fixture {
       completion: { line: 3, character: 8 },
       hover: { line: 1, character: 18 },
       definition: { line: 1, character: 18 }
-    }
+    },
+    initializeTimeoutMs: 20_000
   };
 }
 
@@ -217,7 +222,7 @@ describe("LspStdioClient live compatibility", () => {
     } finally {
       rmSync(fixture.root, { recursive: true, force: true });
     }
-  }, 40_000);
+  }, 90_000);
 
   it("exercises the same feature set against the pinned TypeScript service", async () => {
     const fixture = typescriptFixture();

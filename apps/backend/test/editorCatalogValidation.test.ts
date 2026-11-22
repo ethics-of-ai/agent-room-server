@@ -9,7 +9,7 @@ import {
   editorTextMateThemeMapSchema,
   editorThemeMapSchema
 } from "../src/editor/editorCatalogManifest";
-import { catalogAssetsDir, copyCatalog } from "./support/editorCatalogFixtures";
+import { catalogAssetsDir, catalogCopyTestTimeoutMs, copyCatalog } from "./support/editorCatalogFixtures";
 
 const sha256 = (data: Buffer): string => createHash("sha256").update(data).digest("hex");
 
@@ -96,7 +96,7 @@ describe("editor catalog schemas", () => {
   });
 });
 
-describe("accepted editor catalog generations", () => {
+describe("accepted editor catalog generations", { timeout: catalogCopyTestTimeoutMs }, () => {
   it("rejects invalid language configurations and normalizes accepted JSONC", async () => {
     const catalog = await copyCatalog("agentroom-catalog-validation-");
     try {

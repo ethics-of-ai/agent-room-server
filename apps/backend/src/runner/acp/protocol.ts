@@ -319,6 +319,19 @@ export function updateText(update: { content?: unknown }): string | undefined {
   return textOf(update.content);
 }
 
+export function toolOutputText(value: unknown): string | undefined {
+  if (typeof value === "string") return value;
+  if (value === undefined) return undefined;
+  // Values arrived through JSON.parse, so they are acyclic JSON data. Keep the
+  // guard because the mapper is still easiest to reason about as a total
+  // function if a future test or adapter path supplies an unexpected value.
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * The two ACP config-option categories that map safely onto AgentRoom's
  * per-turn coding-agent settings, and the categories deliberately excluded.

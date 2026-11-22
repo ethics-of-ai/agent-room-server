@@ -12,6 +12,12 @@ export const catalogAssetsDir = resolve(__dirname, "../../catalog-assets");
 /** The visionOS resource directory the catalog is authored in. */
 export const visionResourcesDir = resolve(repoRoot, "apps/visionos/AgentRoom/Resources");
 
+/**
+ * The per-test timeout for tests that copy the catalog. A copy takes well under a second on a
+ * developer Mac, but one passed 5 s on a busy hosted macOS runner during the full suite.
+ */
+export const catalogCopyTestTimeoutMs = 20_000;
+
 /** A writable copy of the committed catalog, at `<tmp>/<prefix>…/catalog-assets`. */
 export async function copyCatalog(prefix: string): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), prefix));

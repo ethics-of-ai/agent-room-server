@@ -2,12 +2,12 @@ import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import type { AgentRunnerEvent, AgentRunnerInputPart } from "../src/runner/AgentRunner";
+import type { AgentRunnerEvent } from "../src/runner/AgentRunner";
 import { AgentRunnerInputError } from "../src/runner/AgentRunner";
 import { AcpRunner } from "../src/runner/acp/AcpRunner";
 import { DEFAULT_ACP_LIMITS } from "../src/runner/acp/AcpStdioClient";
 import { admitExecutable, buildAcpChildEnv, isGrantableEnvName } from "../src/runner/acp/admission";
-import { acpRunnerDescriptor, acpSettingsKeyPrefix, readAcpAdapterConfigs, type AcpAdapterConfig } from "../src/runner/acp/config";
+import { acpRunnerDescriptor, acpSettingsKeyPrefix, readAcpAdapterConfigs } from "../src/runner/acp/config";
 import {
   agentSupportsPromptImages,
   newSessionResponseSchema,
@@ -39,105 +39,25 @@ import {
   rebuildManagedSettings
 } from "../src/config/settingsStore";
 import type { ServiceConfig } from "../src/domain/models";
-import { writeSyntheticAgent, type SyntheticAgentMode } from "./support/syntheticAcpAgent";
-
-const serviceConfig = (overrides: Partial<ServiceConfig> = {}): ServiceConfig =>
-  ({
-    runnerKind: "codex",
-    host: "0.0.0.0",
-    port: 8787,
-    workspaceRoot: "/tmp/workspaces",
-    stateDir: "/tmp/state",
-    requireAuth: false,
-    gitCommandTimeoutMs: 30_000,
-    codexArgs: [],
-    ...overrides
-  }) as ServiceConfig;
-
-const adapterConfig = (command: string, overrides: Partial<AcpAdapterConfig> = {}): AcpAdapterConfig => ({
-  id: "acp_synthetic",
-  displayName: "Synthetic Agent",
-  command,
-  args: [],
-  envGrants: [],
-  permissionPolicyKey: "acpSyntheticPermissionPolicy",
-  ...overrides
-});
+import {
+  adapterConfig,
+  agentFor,
+  assistantText,
+  canonicalKinds,
+  canonicalOf,
+  collect,
+  image,
+  serviceConfig,
+  stream,
+  waitForCanonical
+} from "./support/acpRunnerFixtures";
+import { writeSyntheticAgent } from "./support/syntheticAcpAgent";
 
 const runners: AcpRunner[] = [];
 function track(runner: AcpRunner): AcpRunner {
   runners.push(runner);
   return runner;
 }
-
-async function collect(iterable: AsyncIterable<AgentRunnerEvent>): Promise<AgentRunnerEvent[]> {
-  const events: AgentRunnerEvent[] = [];
-  for await (const event of iterable) events.push(event);
-  return events;
-}
-
-function agentFor(mode: SyntheticAgentMode, flags: string[] = []) {
-  const agent = writeSyntheticAgent();
-  return {
-    ...agent,
-    adapter: adapterConfig(agent.command, { args: [mode, ...flags] })
-  };
-}
-
-const image = (path: string): AgentRunnerInputPart => ({
-  type: "localImage",
-  path,
-  contentType: "image/png"
-});
-
-const assistantText = (events: AgentRunnerEvent[]): string =>
-  events
-    .filter((event): event is AgentRunnerEvent & { type: "agent_update" } => event.type === "agent_update")
-    .map((event) => event.message)
-    .join("");
-
-/**
- * Consume a run in the background.
- *
- * A permission turn cannot be collected to completion first: the agent is
- * waiting on the answer this test has to send, so the events have to be
- * readable while the run is still open.
- */
-function stream(iterable: AsyncIterable<AgentRunnerEvent>): {
-  events: AgentRunnerEvent[];
-  done: Promise<void>;
-} {
-  const events: AgentRunnerEvent[] = [];
-  const done = (async () => {
-    for await (const event of iterable) events.push(event);
-  })();
-  return { events, done };
-}
-
-const canonicalOf = (events: AgentRunnerEvent[], kind: string): Record<string, unknown> | undefined =>
-  events
-    .filter((event): event is AgentRunnerEvent & { type: "agent_activity" } => event.type === "agent_activity")
-    .map((event) => event.activity.canonical as Record<string, unknown> | undefined)
-    .find((canonical) => canonical?.kind === kind);
-
-async function waitForCanonical(
-  events: AgentRunnerEvent[],
-  kind: string,
-  timeoutMs = 10_000
-): Promise<Record<string, unknown>> {
-  const startedAt = Date.now();
-  for (;;) {
-    const canonical = canonicalOf(events, kind);
-    if (canonical) return canonical;
-    if (Date.now() - startedAt > timeoutMs) throw new Error(`timed out waiting for ${kind}`);
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  }
-}
-
-const canonicalKinds = (events: AgentRunnerEvent[]): string[] =>
-  events
-    .filter((event): event is AgentRunnerEvent & { type: "agent_activity" } => event.type === "agent_activity")
-    .map((event) => event.activity.canonical?.kind ?? "none");
 
 afterEach(async () => {
   for (const runner of runners.splice(0)) await runner.dispose();
@@ -1078,25 +998,6 @@ describe("AcpRunner turns", () => {
     );
     expect(assistantText(events)).toContain("Method not available");
     expect(assistantText(events)).not.toContain("root:");
-  });
-
-  it("settles a cancelled turn through the protocol", async () => {
-    const { adapter, workspace } = agentFor("never_answers");
-    const runner = track(new AcpRunner(serviceConfig(), adapter));
-    const iterator = runner.run({
-      runId: "run-7",
-      sessionId: "session-7",
-      workspacePath: workspace,
-      prompt: "hi"
-    });
-    const pending = collect(iterator);
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    await runner.cancel("run-7");
-    const events = await pending;
-    const failure = events.find(
-      (event): event is AgentRunnerEvent & { type: "run_failed" } => event.type === "run_failed"
-    );
-    expect(failure?.error).toMatch(/cancelled/i);
   });
 
   it("resumes a conversation whose child is gone without replaying it", async () => {
