@@ -7,6 +7,7 @@ import { ClaudeCodeToolApps, isAppVisible } from "../src/runner/claudeCode/toolA
 import { AsyncEventQueue } from "../src/runner/shared/AsyncEventQueue";
 import type { ClaudeCodeQuery, ClaudeCodeQueryFunction } from "../src/runner/claudeCode/sdk";
 import type { ServiceConfig } from "../src/domain/models";
+import { loadMcpServer } from "./support/claudeMcpServer";
 
 const SERVER = "claude.ai optima-agents";
 const DASHBOARD = "mcp__claude_ai_optima-agents__show_usage_dashboard";
@@ -156,7 +157,7 @@ describe("ClaudeCodeRunner.callToolAppTool", () => {
     };
     let child: IdleQuery | undefined;
     const queryFunction: ClaudeCodeQueryFunction = ({ prompt }) => (child = new IdleQuery(prompt));
-    const runner = new ClaudeCodeRunner(config, { loadQuery: async () => queryFunction });
+    const runner = new ClaudeCodeRunner(config, { loadMcpServer, loadQuery: async () => queryFunction });
     const call = { serverName: SERVER, toolName: "list_sites", arguments: {} };
 
     expect(await runner.callToolAppTool({ sessionId: "agentroom-session-1", ...call })).toEqual({ kind: "unavailable" });

@@ -1,11 +1,10 @@
-import type { AgentRunnerActivity, AgentRunnerEvent, CanonicalPlanStep, RunnerMetadata } from "../AgentRunner";
+import type { AgentRunnerActivity, AgentRunnerEvent, RunnerMetadata } from "../AgentRunner";
 import type { JsonRpcNotification } from "../shared/JsonRpcLineClient";
 import { compactDisplayText, displayTextValue } from "../shared/displayText";
 import { arrayValue, nonnegativeIntegerValue, objectValue, positiveIntegerValue, stringValue } from "../shared/jsonValues";
+import { CHECKLIST_UPDATED_TITLE, checklistSteps } from "../shared/checklistSteps";
 import { codexDiffSummary } from "./diffSummary";
 import { isAgentRoomToolName } from "../shared/agentToolPrivacy";
-
-const MAX_PLAN_STEPS = 50;
 
 // Codex item types AgentRoom renders as tool activity. An item of any other
 // type still reaches the legacy `agent_turn_activity` event, but gets no
@@ -120,12 +119,12 @@ function activityFromNotification(notification: JsonRpcNotification): AgentRunne
   if (notification.method === "turn/plan/updated") {
     return {
       kind: "codex_plan_updated",
-      title: "Plan updated",
+      title: CHECKLIST_UPDATED_TITLE,
       content: params ?? {},
       canonical: {
         kind: "plan_updated",
         ...(stringValue(params?.explanation) ? { explanation: stringValue(params?.explanation) } : {}),
-        steps: planSteps(params?.plan)
+        steps: checklistSteps("codex", arrayValue(params?.plan), ["step"])
       },
       runner
     };
@@ -278,15 +277,6 @@ function withoutAgentRoomToolPayload(params: Record<string, unknown> | undefined
 function isRenderableItem(params: Record<string, unknown> | undefined): boolean {
   const itemType = stringValue(objectValue(params?.item)?.type);
   return Boolean(itemType && RENDERABLE_ITEM_TYPES.has(itemType));
-}
-
-function planSteps(value: unknown): CanonicalPlanStep[] {
-  return arrayValue(value).slice(0, MAX_PLAN_STEPS).flatMap((item) => {
-    const object = objectValue(item);
-    const step = stringValue(object?.step);
-    if (!step) return [];
-    return [{ step, status: stringValue(object?.status) ?? "unknown" }];
-  });
 }
 
 function tokenUsageEventFromNotification(notification: JsonRpcNotification): AgentRunnerEvent | undefined {

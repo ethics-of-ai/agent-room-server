@@ -102,9 +102,14 @@ export interface RunnerAudit {
   failureCategory?: "process_error" | "process_exit" | "process_signal";
 }
 
+/** The one list the status type, the stored-checklist schema and the checklist tool's JSON schema derive from. */
+export const CANONICAL_PLAN_STEP_STATUSES = ["pending", "in_progress", "completed"] as const;
+export type CanonicalPlanStepStatus = (typeof CANONICAL_PLAN_STEP_STATUSES)[number];
+
 export interface CanonicalPlanStep {
   step: string;
-  status: string;
+  /** Each adapter maps its runner's spelling through `checklistStatus`. */
+  status: CanonicalPlanStepStatus;
 }
 
 export interface CanonicalDiffFile {

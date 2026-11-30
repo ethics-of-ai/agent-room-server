@@ -3,6 +3,7 @@ import type { LanguageServiceExecutableConfig } from "./languageService";
 import type { PlanPersistedState } from "../plans/planModel";
 import type { AgentBackgroundTask, AgentTurnTrigger } from "./backgroundWork";
 import type { AgentSessionMessageOrigin, AgentSessionParent, LocalWorkspaceWorktree } from "./childThreads";
+import type { AgentTurnChecklist } from "./turnChecklist";
 export interface ServiceConfig extends LanguageServiceExecutableConfig {
   runnerKind: AgentRunnerKind;
   agentRoomHome?: string;
@@ -95,6 +96,7 @@ export interface ServiceConfig extends LanguageServiceExecutableConfig {
   // When false, runners cannot pause a turn for clarification. Tier 1: answering
   // a question authorizes nothing. See docs/safety/TRUST_AND_SAFETY.md.
   clarifyingQuestionsEnabled?: boolean;
+  turnSuggestionsEnabled?: boolean; // When false, agents get no next-step suggestion tool and none is shown.
   // When false, the backend-served editor language catalog is disabled:
   // the catalog routes are not registered and clients fall back to bundled assets.
   languageCatalogEnabled?: boolean;
@@ -592,6 +594,7 @@ export interface AgentSessionTurn {
   modelContextWindowTokens?: number;
   contextCompactionThresholdTokens?: number;
   trigger?: AgentTurnTrigger;
+  checklist?: AgentTurnChecklist;
 }
 
 export interface AgentSessionMessage {
@@ -646,7 +649,7 @@ export interface AgentSessionMessageContext {
  * readable as history; whether it can take a turn is decided at turn time.
  */
 export interface DurableAgentSessionDocument extends PlanPersistedState {
-  schemaVersion: 2;
+  schemaVersion: 3;
   session: AgentSession;
   turns: AgentSessionTurn[];
   messages: AgentSessionMessage[];

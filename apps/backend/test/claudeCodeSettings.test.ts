@@ -85,6 +85,20 @@ describe("claude code settings", () => {
     }
   });
 
+  it("passes the operator's task-tool flag through and sets none of its own", () => {
+    const previous = process.env.CLAUDE_CODE_ENABLE_TODO_TOOLS;
+    try {
+      delete process.env.CLAUDE_CODE_ENABLE_TODO_TOOLS;
+      expect(claudeCodeChildEnv(config())).not.toHaveProperty("CLAUDE_CODE_ENABLE_TODO_TOOLS");
+      expect(claudeCodeChildEnv(config({ claudeCodeInheritProviderAuth: true }))).not.toHaveProperty("CLAUDE_CODE_ENABLE_TODO_TOOLS");
+      process.env.CLAUDE_CODE_ENABLE_TODO_TOOLS = "1";
+      expect(claudeCodeChildEnv(config()).CLAUDE_CODE_ENABLE_TODO_TOOLS).toBe("1");
+    } finally {
+      if (previous === undefined) delete process.env.CLAUDE_CODE_ENABLE_TODO_TOOLS;
+      else process.env.CLAUDE_CODE_ENABLE_TODO_TOOLS = previous;
+    }
+  });
+
   it("scrubs AgentRoom's own bearer token from the child environment in both auth postures", () => {
     // AUTH_TOKEN is AgentRoom's transport secret, not a provider credential, so
     // the inherit-provider-auth opt-in must not carry it into a CLI that runs

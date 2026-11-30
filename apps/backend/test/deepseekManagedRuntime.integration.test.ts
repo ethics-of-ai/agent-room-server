@@ -108,6 +108,29 @@ describe.skipIf(!checkout)("managed DeepSeek real runtime", () => {
     } finally { await runner.dispose(); }
   }, 30_000);
 
+  it("mounts todo_write and reports its list as the turn checklist", async () => {
+    const { root, serviceConfig } = await managedFixture();
+    process.env.AGENTROOM_PROBE_TOOL_NAME = "todo_write";
+    process.env.AGENTROOM_PROBE_TOOL_ARGUMENTS = JSON.stringify({ todos: [
+      { content: "Read the diff", status: "completed" },
+      { content: "Run the tests", status: "in_progress" },
+      { content: "Write the summary", status: "pending" }
+    ] });
+    const runner = new DeepSeekHarnessRunner(serviceConfig);
+    try {
+      const events: AgentRunnerEvent[] = [];
+      for await (const event of runner.run({ runId: "checklist", sessionId: "checklist", workspacePath: root, prompt: "Do the work." })) events.push(event);
+      expect(events.at(-1), JSON.stringify(events)).toEqual({ type: "run_succeeded" });
+      const checklists = events.flatMap((event) =>
+        event.type === "agent_activity" && event.activity.canonical?.kind === "plan_updated" ? [event.activity.canonical.steps] : []);
+      expect(checklists).toEqual([[
+        { step: "Read the diff", status: "completed" },
+        { step: "Run the tests", status: "in_progress" },
+        { step: "Write the summary", status: "pending" }
+      ]]);
+    } finally { await runner.dispose(); }
+  }, 30_000);
+
   it("boots generated configuration, asks native questions across two turns, and cancels a pending question", async () => {
     const { root, source, serviceConfig } = await managedFixture();
     const runner = new DeepSeekHarnessRunner(serviceConfig);

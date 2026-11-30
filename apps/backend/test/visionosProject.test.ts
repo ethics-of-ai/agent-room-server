@@ -404,7 +404,6 @@ describe.skipIf(!visionOSTreePresent)("visionOS XcodeGen project", () => {
     expect(workspaceRow).not.toContain("Open workspace scene");
     expect(workspaceRow).not.toContain("TurnComposerView");
     expect(workspaceRow).not.toContain("WorkspaceMentionPickerView");
-    expect(workspaceRow).not.toContain("CodingAgentRendererView");
   });
 
   test("dashboard removes overview and activity presentation sources", async () => {
@@ -542,7 +541,6 @@ describe.skipIf(!visionOSTreePresent)("visionOS XcodeGen project", () => {
     expect(composerAttachments).not.toContain("toggleContextPanel");
     expect(composerPanel).not.toContain("Thread Chat");
     expect(composerPanel).not.toContain("SessionDetailContent");
-    expect(composerPanel).not.toContain("CodingAgentRendererView");
 
     expect(turnComposer).toContain("WorkspaceRunProfileControls");
     expect(turnComposer).toContain("ComposerDraftField(");

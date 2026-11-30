@@ -140,8 +140,9 @@ lifecycle.
 
 Each session is written through to `STATE_DIR/sessions/<sessionId>.json`, in a
 directory created with mode `0700`. The record contains the session, turns,
-messages, native resume id, and the [thread plan](#thread-plans) with its
-mutation receipts. It is intentionally not redacted because a
+messages, native resume id, each turn's last
+[turn checklist](#turn-checklists), and the [thread plan](#thread-plans) with
+its mutation receipts. It is intentionally not redacted because a
 redacted transcript would corrupt the conversation, and its reads require the
 bearer token when configured.
 
@@ -160,11 +161,14 @@ descriptor has no restore strategy refuses its next turn with `409`.
 Deleting a session tears down its runner and attachments, prevents late writes
 from recreating the document, then removes the record before reporting success.
 Newer or invalid session documents are left untouched and not served. The
-document is schema version 2. A version 1 document is migrated in memory with
-no plan and rewritten at version 2 by its next change of any kind, not by a
-read. A build that predates version 2 leaves those rewritten documents alone
-and does not serve them, so downgrading hides every session changed since the
-upgrade until a newer build runs again. There is no retention cap on session
+document is schema version 3. A version 1 document is migrated in memory with
+no plan, and a version 2 document gains only the version, since its turns have
+no checklists. Either is rewritten at version 3 by its next change of any
+kind, not by a read. A build that predates version 3 leaves those rewritten
+documents alone and does not serve them, so downgrading hides every session
+changed since the upgrade until a newer build runs again. The bump exists for
+that reason: an older build's parser strips unknown keys and would rewrite the
+document without its checklists. There is no retention cap on session
 count, age, or thread length.
 
 ### Permission approval
@@ -208,7 +212,9 @@ history, audit, and logs. The model can later restate it, so this is a storage
 rule, not a model non-disclosure guarantee.
 
 Codex enables only its `request_user_input` path per thread and refuses every
-other unexpected server-to-client request. Claude Code handles
+other unexpected server-to-client request. The thread config also enables
+Codex's `update_plan` tool, which only records the turn checklist and grants no
+file, shell or network access. Claude Code handles
 `AskUserQuestion` in `canUseTool` and refuses any other tool reaching that
 callback. Cursor registers one `ask_user_question` custom tool and always
 disallows the SDK's `askQuestion`; the host relays tool calls over one
@@ -280,6 +286,61 @@ arguments and results before it reaches `agent_turn_activity` and
 `/api/events`, so plan text and sketch geometry do not reach the broadcast
 stream through tool activity.
 
+### Turn checklists
+
+A turn checklist is the runner's own todo list, reported through the
+runner's existing channel. AgentRoom adds no route that changes one. Ticking
+an item never changes the thread plan. Claude Code is the one runner whose
+checklist tool AgentRoom supplies, because the CLI hides its own; see
+[Claude Code workspace configuration and billing](#claude-code-workspace-configuration-and-billing).
+
+The session document stores the last checklist of each turn: at most 50
+items, with each item's text and the explanation at most 1,000 UTF-16 code
+units, cut on a code-point boundary. The checklist read is bearer-gated like
+the transcript and returns at most 100 turns. Stored checklists stay out of
+session lists, the status snapshot's session fields, durable audit, and turn
+telemetry. The live `coding_plan_updated` event carries the same model-authored
+text on `/api/events` and in the status snapshot's recent-event replay, as it
+did before storage.
+
+### Turn suggestions
+
+A turn suggestion is text the model wrote, offered to the person as a next
+step. It grants the agent nothing. The rules that keep it that way:
+
+- **Nothing sends without a tap.** The backend never starts a turn from a
+  suggestion. Accepting a draft only fills the composer. A card button sends
+  its message because the person tapped it, through the same turn route and
+  with the same authority as a message they typed.
+- **The card shows what a button sends.** A button's message becomes the
+  person's own turn, so the client shows each message in full beside its
+  label. The cap on a message's length is what makes that possible. A short label
+  cannot hide a different instruction.
+- **The text is bounded and plain.** One strict schema caps the length of
+  every string, allows at most two buttons, and refuses unknown fields. The
+  [API reference](../api/API.md#turn-suggestions) lists the bounds. The schema
+  refuses control characters other than a line break in a message or draft,
+  and the Unicode bidirectional overrides and isolates, which could make a
+  displayed message read differently from the text a tap sends.
+- **The broadcast carries ids only.** `agent_suggestion_changed` holds the
+  session id and the suggestion id. The text is read through a bearer-gated
+  route, like the plan and the transcript. Dismissal is a mutating route and
+  requires the bearer token when `AUTH_TOKEN` is set.
+- **Only a succeeded turn shows one.** A failed or cancelled turn drops its
+  pending suggestion, so a turn the person stopped cannot leave a button
+  behind.
+- **Memory only.** The service keeps the suggestion in memory and writes it
+  to no session document or audit log. A backend restart loses it.
+
+Child threads and runner-started background turns get no suggestion tool. The
+tool call that produced a suggestion is recorded and shown like any other
+AgentRoom tool call, in the transcript's tool group.
+
+`turnSuggestionsEnabled`, env `TURN_SUGGESTIONS_ENABLED`, is a tier-1
+preference and defaults on. When off, no new thread is offered the tool, the
+read returns nothing, and nothing is published. Wire behavior is in the
+[API](../api/API.md#turn-suggestions).
+
 ### Context compaction telemetry
 
 Compaction events report only start, completion, failure, and numeric occupancy
@@ -344,12 +405,28 @@ subagent's prompt cache.
 
 ### Codex workspace configuration and network
 
-AgentRoom's Codex JSON-RPC sessions default to `workspace-write` with workspace
-network access off. The backend explicitly pins approval policy, sandbox mode,
-and `sandbox_workspace_write.network_access` on start and resume, so a workspace
-project config cannot override those values. Operators may enable network and a
-wider sandbox as tier-2 trust choices; Git metadata writes require an adequate
-sandbox.
+AgentRoom's Codex JSON-RPC sessions default to `danger-full-access` with
+approval policy `never`. A default Codex turn is not sandboxed or
+filesystem-bounded to the registered workspace and can reach the network, the
+same class of posture as Claude Code's `bypassPermissions`. The default was
+`workspace-write` until 2026-11-27. Under that sandbox Codex cannot write
+`.git`, so a turn could not commit, while Claude Code turns on the same Mac
+could.
+
+`workspace-write` and `read-only` are tier-2 opt-ins. The backend explicitly
+pins approval policy and sandbox mode on start and resume, so a workspace
+project config cannot override them. Under `workspace-write` it also pins
+`sandbox_workspace_write.network_access`, which defaults to off, in both
+states. A full-access thread carries no network pin because nothing confines
+its network.
+
+The Mac app's retired "Allow fetch, pull, and push" toggle wrote
+`workspace-write` and network off whenever it was off, and `danger-full-access`
+and network on whenever it was on. The app clears either exact pair once on
+upgrade and records the migration. Clearing the off pair lets the new default
+apply. Clearing the on pair changes nothing under full access, and it stops the
+leftover network value from opening the network inside a sandbox the operator
+turns on later. A sandbox the operator chooses afterwards stays.
 
 Codex itself loads the workspace `AGENTS.md`, `.codex/skills`,
 `.agents/skills`, and `.codex/config.toml`. Project config may register MCP
@@ -391,6 +468,17 @@ workspaces bill the Mac user's `claude login` subscription. The tier-2
 credentials instead. Loaded project settings can reintroduce an API key, auth
 token, or credential helper after the scrub, so deterministic billing requires
 a trusted workspace or project settings disabled.
+
+Every Claude Code turn's child gets AgentRoom's in-process `agentroom` MCP
+server, with `mcp__agentroom__update_checklist` pre-approved by exact name
+under every permission mode. The tool takes a list of steps and answers with a
+fixed acknowledgement, or a fixed error when the list is missing. It reads and writes nothing, and it grants no file,
+shell or network access. The adapter reads the checklist from the call as it
+appears on the SDK stream. The isolated capability probe gets no server.
+
+The runner no longer sets `CLAUDE_CODE_ENABLE_TODO_TOOLS`. An operator's own
+value still reaches the child with the rest of the environment and turns on
+the CLI's task-list tools, which keep their state in the CLI session.
 
 ### DeepSeek Harness
 

@@ -2,12 +2,20 @@ import { z } from "zod";
 import { agentToolInputSpec, unboundAgentToolResult, type AgentToolAdvertisement } from "../../agentTools/dispatch";
 import type { AgentRunnerToolBinding } from "../AgentRunner";
 import { withTimeout } from "../shared/asyncUtils";
+import {
+  CLAUDE_CODE_CHECKLIST_TOOL_NAME,
+  CLAUDE_CODE_CHECKLIST_TOOL_REJECTION,
+  CLAUDE_CODE_CHECKLIST_TOOL_RESULT,
+  CLAUDE_CODE_CHECKLIST_TOOL_SPEC,
+  claudeCodeChecklistEntries
+} from "./checklistTool";
 import type { ClaudeCodeMcpServerFactory, ClaudeCodeQuery } from "./sdk";
 
 /**
  * AgentRoom tools for Claude Code: an in-process SDK MCP server attached to
  * each child. Its low-level `tools/list` and `tools/call` handlers serve the
- * shared catalog verbatim. The SDK's `tool()` helper is not used: it strips
+ * shared catalog verbatim, after the adapter's own always-loaded checklist
+ * tool (`checklistTool.ts`). The SDK's `tool()` helper is not used: it strips
  * unknown keys before the handler runs and answers validation failures with
  * its own text, which would pre-empt the shared result envelope
  * (test/claudeSdkToolTransport.test.ts).
@@ -21,6 +29,8 @@ import type { ClaudeCodeMcpServerFactory, ClaudeCodeQuery } from "./sdk";
 export const AGENTROOM_MCP_SERVER_NAME = "agentroom";
 /** The prefix Claude Code gives tools from AgentRoom's in-process MCP server. */
 export const CLAUDE_CODE_AGENTROOM_TOOL_PREFIX = `mcp__${AGENTROOM_MCP_SERVER_NAME}__`;
+/** The checklist tool as the model and the SDK stream name it. */
+export const CLAUDE_CODE_CHECKLIST_TOOL_USE_NAME = `${CLAUDE_CODE_AGENTROOM_TOOL_PREFIX}${CLAUDE_CODE_CHECKLIST_TOOL_NAME}`;
 const TOOL_USE_META = "claudecode/toolUseId";
 /** How long a call waits for its `tool_use` block to be read off the SDK stream. */
 const ORIGIN_WAIT_MS = 2_000;
@@ -86,7 +96,11 @@ export function toolUseIdsFromMessage(message: unknown): string[] {
 
 type ToolCallHandler = (call: { name: string; arguments: unknown; toolUseId: string; signal: AbortSignal }) => Promise<string>;
 
-/** Build the child's MCP server for a catalog. Unattributable calls get the tool's unavailable text. */
+/**
+ * Build the child's MCP server for a catalog, which may be empty: the checklist
+ * tool is listed either way. Unattributable catalog calls get the tool's
+ * unavailable text.
+ */
 export function agentRoomMcpServer(
   createServer: ClaudeCodeMcpServerFactory,
   catalog: readonly AgentToolAdvertisement[],
@@ -96,12 +110,17 @@ export function agentRoomMcpServer(
   const low = server.instance.server;
   low.registerCapabilities({ tools: { listChanged: false } });
   low.setRequestHandler(z.object({ method: z.literal("tools/list"), params: z.unknown().optional() }), async () => ({
-    tools: catalog.map(agentToolInputSpec)
+    tools: [CLAUDE_CODE_CHECKLIST_TOOL_SPEC, ...catalog.map(agentToolInputSpec)]
   }));
   low.setRequestHandler(
     z.object({ method: z.literal("tools/call"), params: z.object({ name: z.string() }).passthrough() }),
     async (request: { params: { name: string; arguments?: unknown } }, extra: { signal: AbortSignal; _meta?: Record<string, unknown> }) => {
       const name = request.params.name;
+      if (name === CLAUDE_CODE_CHECKLIST_TOOL_NAME) {
+        return claudeCodeChecklistEntries(request.params.arguments)
+          ? { content: [{ type: "text", text: CLAUDE_CODE_CHECKLIST_TOOL_RESULT }] }
+          : { content: [{ type: "text", text: CLAUDE_CODE_CHECKLIST_TOOL_REJECTION }], isError: true };
+      }
       const toolUseId = extra._meta?.[TOOL_USE_META];
       const text = typeof toolUseId === "string"
         ? await call({ name, arguments: request.params.arguments ?? {}, toolUseId, signal: extra.signal })
@@ -166,12 +185,17 @@ export class ClaudeSessionTools {
 
   /** The query options that attach the server and pre-approve exactly its tools. */
   queryOptions(): { mcpServers: Record<string, unknown>; allowedTools: string[] } {
-    return { mcpServers: { [AGENTROOM_MCP_SERVER_NAME]: this.server }, allowedTools: claudeAllowedToolNames([...this.names]) };
+    return { mcpServers: { [AGENTROOM_MCP_SERVER_NAME]: this.server }, allowedTools: this.allowedToolNames() };
   }
 
   /** Whether a permission callback names one of this child's AgentRoom tools. */
   allows(toolName: string): boolean {
-    return claudeAllowedToolNames([...this.names]).includes(toolName);
+    return this.allowedToolNames().includes(toolName);
+  }
+
+  /** The checklist tool, then the catalog's names. */
+  private allowedToolNames(): string[] {
+    return claudeAllowedToolNames([CLAUDE_CODE_CHECKLIST_TOOL_NAME, ...this.names]);
   }
 
   /** Record the owner of every `tool_use` block a stream message announces. */

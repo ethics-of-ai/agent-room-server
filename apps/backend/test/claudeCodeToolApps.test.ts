@@ -9,6 +9,7 @@ import { AsyncEventQueue } from "../src/runner/shared/AsyncEventQueue";
 import type { ClaudeCodeQuery, ClaudeCodeQueryFunction } from "../src/runner/claudeCode/sdk";
 import type { AgentRunnerEvent } from "../src/runner/AgentRunner";
 import type { ServiceConfig } from "../src/domain/models";
+import { loadMcpServer } from "./support/claudeMcpServer";
 
 const SERVER = "claude.ai optima-agents";
 const TOOL = "mcp__claude_ai_optima-agents__show_usage_dashboard";
@@ -279,7 +280,7 @@ describe("ClaudeCodeRunner tool views", () => {
       codexArgs: []
     };
     const queryFunction: ClaudeCodeQueryFunction = ({ prompt }) => new ScriptedQuery(prompt);
-    const runner = new ClaudeCodeRunner(config, { loadQuery: async () => queryFunction });
+    const runner = new ClaudeCodeRunner(config, { loadMcpServer, loadQuery: async () => queryFunction });
     const events: AgentRunnerEvent[] = [];
     for await (const event of runner.run({
       runId: "agentroom-turn-1",

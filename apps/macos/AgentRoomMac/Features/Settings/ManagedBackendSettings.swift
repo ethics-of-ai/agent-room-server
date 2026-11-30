@@ -28,6 +28,7 @@ struct ManagedBackendSettings: Codable, Equatable {
     var languageCatalogEnabled: Bool?
     var sceneEngineEnabled: Bool?
     var clarifyingQuestionsEnabled: Bool?
+    var turnSuggestionsEnabled: Bool?
     var gitCommandTimeoutMs: Int?
     var gitNetworkTimeoutMs: Int?
     // Tier 2 — trust posture.
@@ -77,7 +78,6 @@ struct ManagedBackendSettings: Codable, Equatable {
     static let defaultSceneEngineEnabled = true
     static let defaultLanguageServicesEnabled = false
     static let defaultTerminalEnabled = false
-    static let defaultCodexWorkspaceNetworkAccess = false
 
     /// The runner id in force, which is the backend's own default when the key is
     /// absent. Deliberately a `String`: the set of runner ids is the backend
@@ -99,19 +99,43 @@ struct ManagedBackendSettings: Codable, Equatable {
         terminalEnabled ?? Self.defaultTerminalEnabled
     }
 
-    /// The Runner pane's single "Allow fetch, pull, and push" control. It reads
-    /// the network key alone; the sandbox mode travels with it (below) because
-    /// Codex cannot write `.git` metadata under `workspace-write`.
-    var codexGitNetworkAccessEnabled: Bool {
-        codexWorkspaceNetworkAccess ?? Self.defaultCodexWorkspaceNetworkAccess
+    /// The Runner pane's "Sandbox Codex turns" control. The backend default is
+    /// full access, so an absent key reads as off.
+    var codexSandboxEnabled: Bool {
+        Self.isCodexSandboxed(codexSandboxMode)
     }
 
-    /// One operator choice, two honest keys. The pane used to express this as a
-    /// pair of environment variables computed at launch; the file keeps them
-    /// separate so `/api/config` can report each one's real value and provenance.
-    mutating func setCodexGitNetworkAccess(_ isEnabled: Bool) {
-        codexWorkspaceNetworkAccess = isEnabled
-        codexSandboxMode = isEnabled ? Self.codexSandboxModeDangerFullAccess : Self.codexSandboxModeWorkspaceWrite
+    /// Whether a sandbox mode value confines a Codex turn. `nil` is the backend
+    /// default, which is full access.
+    static func isCodexSandboxed(_ sandboxMode: String?) -> Bool {
+        guard let sandboxMode else { return false }
+        return sandboxMode != codexSandboxModeDangerFullAccess
+    }
+
+    /// On writes `workspace-write`. Off clears the key so the backend default
+    /// applies. The network key is a separate setting and stays as it is.
+    mutating func setCodexSandboxEnabled(_ isEnabled: Bool) {
+        codexSandboxMode = isEnabled ? Self.codexSandboxModeWorkspaceWrite : nil
+    }
+
+    /// Either pair the retired "Allow fetch, pull, and push" toggle wrote. It
+    /// wrote both keys in both states, so every file from an install that had
+    /// the toggle holds one of them. Off was `workspace-write` with network
+    /// off. On was full access with network on, and that leftover network value
+    /// would open the network inside a sandbox the operator turns on later.
+    var holdsRetiredCodexTogglePair: Bool {
+        switch (codexSandboxMode, codexWorkspaceNetworkAccess) {
+        case (Self.codexSandboxModeWorkspaceWrite, false), (Self.codexSandboxModeDangerFullAccess, true):
+            true
+        default:
+            false
+        }
+    }
+
+    mutating func clearRetiredCodexTogglePair() {
+        guard holdsRetiredCodexTogglePair else { return }
+        codexSandboxMode = nil
+        codexWorkspaceNetworkAccess = nil
     }
 
     /// zod trims model and service-tier ids before validating them. Normalizing

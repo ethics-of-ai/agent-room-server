@@ -35,6 +35,10 @@ const SESSION_ROWS: Row[] = [
   { id: "shell-env", name: "shell-env" },
   { id: "tool-bash", name: "tool-bash", config: ["enableRunInBackground: true"] },
   { id: "tool-fs", name: "tool-fs", config: ["readImage: false"] },
+  // `todo_write` is the turn checklist: each call appends the `todo/write`
+  // event the adapter maps to `plan_updated`. Background jobs and subagents
+  // can run at once, so several items may be in progress.
+  { id: "tool-todo", name: "tool-todo", config: ["allowParallelInProgress: true"] },
   // A settled background job wakes its idle agent. The budget refills only
   // when a person's message arrives, so an unattended session stops after
   // three wakes. Subagent wakes have no budget upstream, so the runner
@@ -48,7 +52,7 @@ const SESSION_ROWS: Row[] = [
 ];
 
 /** The provider check keeps the agent kernel and drops every model-facing tool. */
-const TOOL_ROWS = new Set(["bash", "shell-env", "tool-bash", "tool-fs", "jobs", "tool-jobs", "subagent", "subagent-spawn", "tool-subagent"]);
+const TOOL_ROWS = new Set(["bash", "shell-env", "tool-bash", "tool-fs", "tool-todo", "jobs", "tool-jobs", "subagent", "subagent-spawn", "tool-subagent"]);
 
 function packageName(name: string): string {
   return name.startsWith("cordis-") ? `@deepseek-ai/${name}` : `@deepseek-ai/dsh-${name}`;

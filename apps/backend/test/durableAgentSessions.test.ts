@@ -326,7 +326,7 @@ describe("durable agent sessions", () => {
     // Hydration failed the interrupted turn, so the record was rewritten.
     await durableSessions.flush();
     const stored = JSON.parse(await readFile(join(serviceConfig.stateDir, "sessions", `${sessionId}.json`), "utf8"));
-    expect(stored.schemaVersion).toBe(2);
+    expect(stored.schemaVersion).toBe(3);
     expect(stored.session).toMatchObject({ parent, closedAt, status: "failed" });
     expect(stored.turns[0]).toMatchObject({ status: "failed", trigger });
     expect(stored.messages[0]).toMatchObject({ role: "system", origin: "parent_task" });

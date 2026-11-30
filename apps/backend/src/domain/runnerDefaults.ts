@@ -1,4 +1,4 @@
-import type { ClaudeCodePermissionMode } from "./models";
+import type { ClaudeCodePermissionMode, CodexSandboxMode } from "./models";
 
 /**
  * Runner defaults that are trust decisions, kept in a module with **no runtime
@@ -23,6 +23,14 @@ import type { ClaudeCodePermissionMode } from "./models";
 // lives downstream of this module.
 export const defaultClaudeCodePermissionMode: ClaudeCodePermissionMode = "bypassPermissions";
 
+// Single source of truth for the Codex sandbox default. Full access, the same
+// class of posture as Claude Code's `bypassPermissions` above: under
+// `workspace-write` Codex cannot write `.git`, so a turn could not commit.
+// `workspace-write` and `read-only` stay as tier-2 opt-ins
+// (docs/safety/TRUST_AND_SAFETY.md). Config parsing, the registry default, and
+// the adapter fallback all resolve through this constant.
+export const defaultCodexSandboxMode: CodexSandboxMode = "danger-full-access";
+
 // Single source of truth for the workspace-settings-loading default. The env
 // parser, the schema default, and the runner fallback all resolve through it
 // so the documented default (on) cannot drift across those layers.
@@ -39,8 +47,9 @@ export const defaultCursorLoadWorkspaceSettings = true;
 
 // Single source of truth for the Cursor sandbox default. Sandboxed by default
 // (fact 7 of docs/engineering/CURSOR_SDK_RUNNER.md bounds it to writes and
-// network, not reads); this is the nearest thing Cursor has to Codex's
-// `workspace-write`, so the two bundled runners with a sandbox default to on.
+// network, not reads). It is the nearest thing Cursor has to Codex's
+// `workspace-write`. Codex defaults to full access, so Cursor is the one
+// bundled runner sandboxed by default.
 export const defaultCursorSandbox = true;
 
 // Single source of truth for the Cursor auto-review default. Off by default: a

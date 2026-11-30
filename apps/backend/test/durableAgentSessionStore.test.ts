@@ -12,7 +12,7 @@ async function stateDir(): Promise<string> {
 
 function document(sessionId: string, overrides: Partial<DurableAgentSessionDocument> = {}): DurableAgentSessionDocument {
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     session: {
       id: sessionId,
       workspaceId: "workspace-1",
@@ -145,7 +145,7 @@ describe("DurableAgentSessionStore", () => {
     const dir = await stateDir();
     await mkdir(join(dir, "sessions"), { recursive: true });
     const path = join(dir, "sessions", "agent-session-future.json");
-    const bytes = JSON.stringify({ schemaVersion: 3, session: { id: "agent-session-future" }, future: true });
+    const bytes = JSON.stringify({ schemaVersion: 4, session: { id: "agent-session-future" }, future: true });
     await writeFile(path, bytes);
 
     const store = new DurableAgentSessionStore({ stateDir: dir });
@@ -206,7 +206,7 @@ describe("DurableAgentSessionStore", () => {
     expect(migrateDurableAgentSessionDocument(current)).toEqual({ document: current, migrated: false });
     expect(migrateDurableAgentSessionDocument({ ...current, schemaVersion: 0 })).toBeUndefined();
     expect(migrateDurableAgentSessionDocument({ ...current, schemaVersion: 1.5 })).toBeUndefined();
-    expect(migrateDurableAgentSessionDocument({ ...current, schemaVersion: 3 })).toBeUndefined();
+    expect(migrateDurableAgentSessionDocument({ ...current, schemaVersion: 4 })).toBeUndefined();
   });
 
   it("migrates a v1 document to an empty plan in memory without rewriting it on read", async () => {
@@ -221,7 +221,7 @@ describe("DurableAgentSessionStore", () => {
     const inventory = await new DurableAgentSessionStore({ stateDir: dir }).initialize();
     expect(inventory.migrated).toBe(1);
     expect(inventory.documents[0]).toMatchObject({
-      schemaVersion: 2,
+      schemaVersion: 3,
       plan: null,
       planMutationReceipts: [],
       session: { runnerKind: "retired_runner", runner: { nativeSessionId: "native-agent-session-v1" } }
@@ -233,11 +233,51 @@ describe("DurableAgentSessionStore", () => {
     const dir = await stateDir();
     await mkdir(join(dir, "sessions"), { recursive: true });
     const { plan: _plan, planMutationReceipts: _receipts, ...bare } = document("agent-session-bare");
-    await writeFile(join(dir, "sessions", "agent-session-bare.json"), JSON.stringify(bare));
+    await writeFile(join(dir, "sessions", "agent-session-bare.json"), JSON.stringify({ ...bare, schemaVersion: 2 }));
 
     const inventory = await new DurableAgentSessionStore({ stateDir: dir }).initialize();
     expect(inventory.unreadable).toBe(0);
-    expect(inventory.documents[0]).toMatchObject({ schemaVersion: 2, plan: null, planMutationReceipts: [] });
+    expect(inventory.documents[0]).toMatchObject({ schemaVersion: 3, plan: null, planMutationReceipts: [] });
+  });
+
+  it("migrates a v2 document to v3 in memory and rewrites it at v3 only on its next change", async () => {
+    const dir = await stateDir();
+    await mkdir(join(dir, "sessions"), { recursive: true });
+    const path = join(dir, "sessions", "agent-session-v2.json");
+    const bytes = JSON.stringify({ ...document("agent-session-v2"), schemaVersion: 2 });
+    await writeFile(path, bytes);
+
+    const store = new DurableAgentSessionStore({ stateDir: dir });
+    const inventory = await store.initialize();
+    expect(inventory.migrated).toBe(1);
+    expect(inventory.documents[0]).toMatchObject({ schemaVersion: 3, turns: [{ id: "turn-agent-session-v2" }] });
+    expect(inventory.documents[0]?.turns[0]?.checklist).toBeUndefined();
+    expect(await readFile(path, "utf8")).toBe(bytes);
+
+    await store.schedule("agent-session-v2", () => inventory.documents[0]!);
+    await store.flush();
+    expect(JSON.parse(await readFile(path, "utf8"))).toMatchObject({ schemaVersion: 3 });
+  });
+
+  it("round-trips a turn checklist and refuses one over its bounds", async () => {
+    const dir = await stateDir();
+    const checklist = {
+      explanation: null,
+      items: [{ text: "Write tests 🧪", status: "in_progress" as const }],
+      truncated: false,
+      updatedAt: "2026-11-22T00:00:00.000Z"
+    };
+    const base = document("agent-session-checklist");
+    const store = new DurableAgentSessionStore({ stateDir: dir });
+    await store.initialize();
+    await store.schedule("agent-session-checklist", () => ({ ...base, turns: [{ ...base.turns[0]!, checklist }] }));
+    await store.flush();
+    const reread = await new DurableAgentSessionStore({ stateDir: dir }).initialize();
+    expect(reread.documents[0]?.turns[0]?.checklist).toEqual(checklist);
+
+    const oversized = { ...base, turns: [{ ...base.turns[0]!, checklist: { ...checklist, items: Array.from({ length: 51 }, () => checklist.items[0]) } }] };
+    await writeFile(join(dir, "sessions", "agent-session-checklist.json"), JSON.stringify(oversized));
+    expect((await new DurableAgentSessionStore({ stateDir: dir }).initialize()).unreadable).toBe(1);
   });
 
   it("reads a document whose runner is not registered in this process", async () => {

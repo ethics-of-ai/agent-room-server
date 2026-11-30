@@ -10,6 +10,32 @@ final class ThreadMirrorFixtureURLProtocol: URLProtocol {
                          urlSession: URLSession(configuration: config))
     }
 
+    @MainActor private static var heldResponses: [URL: ResponseGate] = [:]
+
+    @MainActor
+    static func holdNext(_ path: String, scenario: String) -> ResponseGate {
+        let gate = ResponseGate()
+        heldResponses[URL(string: "http://\(scenario).invalid\(path)")!] = gate
+        return gate
+    }
+
+    @MainActor
+    final class ResponseGate {
+        private var continuation: CheckedContinuation<Void, Never>?
+        private var released = false
+
+        fileprivate func wait() async {
+            guard !released else { return }
+            await withCheckedContinuation { continuation = $0 }
+        }
+
+        func release() {
+            released = true
+            continuation?.resume()
+            continuation = nil
+        }
+    }
+
     /// A parent with an open and a closed child, an unrelated thread, and a
     /// child whose parent session is gone, in no particular order.
     private static let familySessions = """
@@ -36,7 +62,16 @@ final class ThreadMirrorFixtureURLProtocol: URLProtocol {
 
     override func startLoading() {
         guard let url = request.url else { return }
-        let failed = url.host == "failure.invalid"
+        Task { @MainActor in
+            if let gate = Self.heldResponses.removeValue(forKey: url) {
+                await gate.wait()
+            }
+            respond(to: url)
+        }
+    }
+
+    private func respond(to url: URL) {
+        let failed = url.host == "failure.invalid" || (url.host == "checklist-failure.invalid" && url.path.hasSuffix("/checklists"))
         let body: String
         switch url.path {
         case "/api/status":
@@ -47,8 +82,14 @@ final class ThreadMirrorFixtureURLProtocol: URLProtocol {
             case "family.invalid": body = Self.familySessions
             default: body = #"{"sessions":[{"id":"one","workspaceId":"w","workspacePath":"/tmp/fixture","runnerKind":"codex","title":"Fixture","status":"idle","turnCount":0,"createdAt":"2026-10-01T00:00:00Z","updatedAt":"2026-10-01T00:00:00Z"}]}"#
             }
+        case let path where path.hasSuffix("/checklists"):
+            body = #"{"checklists":[{"turnId":"turn-1","explanation":null,"items":[{"text":"Read 🧪","status":"completed"},{"text":"Write","status":"pending"}],"truncated":false,"updatedAt":"2026-10-01T00:00:00Z"}]}"#
+        case let path where path.hasSuffix("/plan") && url.host == "resumed.invalid":
+            body = #"{"schemaVersion":1,"plan":{"id":"replacement","revision":1,"objective":"Verify","completionCriteria":"Tests pass","steps":[],"status":"running","createdAt":"t","updatedAt":"t"}}"#
+        case let path where path.hasSuffix("/plan"):
+            body = #"{"schemaVersion":1,"plan":null}"#
         default:
-            body = #"{"messages":[]}"#
+            body = #"{"messages":[{"id":"m1","sessionId":"one","turnId":"turn-1","role":"user","content":"Go","status":"sent","at":"2026-10-01T00:00:00Z"}]}"#
         }
         guard let response = HTTPURLResponse(url: url, statusCode: failed ? 500 : 200,
                                              httpVersion: nil, headerFields: ["Content-Type": "application/json"]) else { return }

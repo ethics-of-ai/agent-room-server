@@ -4,6 +4,7 @@ import { agentRunnerKindSchema } from "../runner/registry";
 import { agentBackgroundTaskSchema, agentTurnTriggerSchema, BACKGROUND_TASK_LIMITS } from "./backgroundWork";
 import { agentSessionMessageOriginSchema, agentSessionParentSchema, localWorkspaceWorktreeSchema } from "./childThreads";
 import { PLAN_LIMITS, planMutationReceiptSchema, threadPlanSchema } from "../plans/planModel";
+import { agentTurnChecklistSchema } from "./turnChecklist";
 import {
   defaultClaudeCodeLoadWorkspaceSkills,
   defaultClaudeCodePermissionMode
@@ -137,6 +138,7 @@ export const serviceConfigSchema = z.object({
   cursorBackendUrl: z.string().min(1).optional(),
   artifactsEnabled: z.boolean().default(true),
   clarifyingQuestionsEnabled: z.boolean().default(true),
+  turnSuggestionsEnabled: z.boolean().default(true),
   languageCatalogEnabled: z.boolean().default(true),
   terminalEnabled: z.boolean().default(false),
   terminalMaxSessions: z.number().int().min(1).max(64).default(8),
@@ -448,7 +450,8 @@ export const agentSessionTurnSchema = z.object({
   totalTokens: z.number().int().nonnegative(),
   modelContextWindowTokens: z.number().int().positive().optional(),
   contextCompactionThresholdTokens: z.number().int().positive().optional(),
-  trigger: agentTurnTriggerSchema.optional()
+  trigger: agentTurnTriggerSchema.optional(),
+  checklist: agentTurnChecklistSchema.optional()
 });
 
 export const agentSessionMessageSchema = z.object({
@@ -463,7 +466,7 @@ export const agentSessionMessageSchema = z.object({
   at: z.string().min(1)
 });
 
-export const DURABLE_AGENT_SESSION_SCHEMA_VERSION = 2;
+export const DURABLE_AGENT_SESSION_SCHEMA_VERSION = 3;
 
 // The on-disk session document. `runnerKind` is a plain string here, not
 // `agentRunnerKindSchema`: that schema resolves against the runners this

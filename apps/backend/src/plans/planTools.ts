@@ -96,6 +96,8 @@ export function planToolHandlers(
 /** The standing plan instruction, delivered once per session or per turn by descriptor policy. */
 export const PLAN_TOOLS_INSTRUCTION = [
   "AgentRoom plan tools keep one durable plan for this thread. They are the only record of it: a plan exists or changed only when a plan tool call succeeded, and your own checklists do not save or change it.",
+  "Create a thread plan only when the person asks for a plan, or agrees to one you offered, for work that will take more than one turn.",
+  "While a thread plan runs, the checklist breaks down the current plan step. Ticking checklist items never changes the plan; only plan tools do.",
   "create_plan records a draft and edit_plan revises pending work. Neither starts work. Call execute_plan only when the person asked you to carry the plan out; resuming a paused or blocked plan needs a resumeNote saying what you reassessed.",
   "Work the steps in order, one at a time, with update_plan_step: start the current step, then complete, block, or skip it with a short note. One turn may cover several steps, and a plan may span turns.",
   "finish_plan closes the plan: completed, with a summary that addresses the completion criteria, or cancelled. Finishing never happens on its own.",

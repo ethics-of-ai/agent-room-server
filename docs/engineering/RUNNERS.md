@@ -13,7 +13,7 @@ an event reaches `apps/backend/src/protocol/coding`.
 
 `apps/backend/src/runner/registry.ts` owns every cross-runner behavioral fact:
 
-- `promptDelivery`
+- `promptDelivery` and `checklistToolName`
 - `turnDiffSource`
 - `clarifyingQuestions`
 - `agentTools`
@@ -38,17 +38,42 @@ downgrade guard and update its compatibility vocabulary with any new built-in.
 
 ## Current runner policies
 
-| Runner | Prompt | Turn diff | Questions | AgentRoom tools | Workspace skills | Restore | Configured when |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `codex` | Per turn | Native runner diff | Native request | App-server dynamic tools in JSON-RPC mode: plans, sketches, children | Always, from `.codex/skills` then `.agents/skills`; `$` invocation | `native_resume` | `CODEX_EXECUTABLE` exists in config |
-| `claude_code` | Stable SDK system prompt | Settlement Git delta | Native `AskUserQuestion` | In-process SDK MCP server: plans, sketches, children | Gated by the adapter's workspace-settings rule; `.claude/skills`; `/` invocation | `native_resume` | Always, because the SDK resolves its CLI |
-| `deepseek` | Per turn | Settlement Git delta | Native tool in managed mode; prompt contract in custom mode | Private Cordis-pipe relay: questions, plans, sketches, children | None advertised | `unsupported` | Executable is configured, plus the patch file in custom setup |
-| `cursor` | Per turn | Settlement Git delta | Native custom tool callback | Custom-tools relay: questions, plans, sketches, children | Gated by project settings; all four workspace skill directories; `/` invocation | `native_resume` | Always, because the SDK is bundled |
-| `acp_*` | Descriptor-owned | Descriptor-owned | None in the current external adapter | None | Descriptor-owned | A restore path is required at admission | Its admitted executable definition is present |
+| Runner | Standing prompt | Turn diff | Turn checklist | Questions | AgentRoom tools | Workspace skills | Restore | Configured when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `codex` | Per turn | Native runner diff | `turn/plan/updated` in JSON-RPC mode; none in `exec` | Native request | App-server dynamic tools in JSON-RPC mode: plans, sketches, children, suggestions | Always, from `.codex/skills` then `.agents/skills`; `$` invocation | `native_resume` | `CODEX_EXECUTABLE` exists in config |
+| `claude_code` | Stable SDK system prompt | Settlement Git delta | AgentRoom's always-loaded `update_checklist` MCP tool | Native `AskUserQuestion` | In-process SDK MCP server: plans, sketches, children, suggestions | Gated by the adapter's workspace-settings rule; `.claude/skills`; `/` invocation | `native_resume` | Always, because the SDK resolves its CLI |
+| `deepseek` | Per turn | Settlement Git delta | `todo_write` tool in managed mode, read from `todo/write` events | Native tool in managed mode; prompt contract in custom mode | Private Cordis-pipe relay: questions, plans, sketches, children, suggestions | None advertised | `unsupported` | Executable is configured, plus the patch file in custom setup |
+| `cursor` | Per turn | Settlement Git delta | `updateTodos` and `createPlan` tool calls | Native custom tool callback | Custom-tools relay: questions, plans, sketches, children, suggestions | Gated by project settings; all four workspace skill directories; `/` invocation | `native_resume` | Always, because the SDK is bundled |
+| `acp_*` | Descriptor-owned | Descriptor-owned | ACP `plan` session update | None in the current external adapter | None | Descriptor-owned | A restore path is required at admission | Its admitted executable definition is present |
 
 The registry and `apps/backend/test/runnerRegistry.test.ts` are the executable
 source for this table. Update the guide when a classification changes. Do not
 copy the table into client docs or shared guidance.
+
+Every runner, including external ACP agents, receives a checklist reminder
+with every turn: the person's requests and follow-ups, and AgentRoom's own
+turns such as child-report wakes. For work with two or more distinct steps,
+the reminder asks the agent to record the steps with its native checklist
+tool if it has one, not as a list in its reply, reuse relevant unfinished
+items, and update progress. A single action or a direct answer can proceed
+immediately. The reminder travels with the runner prompt even when the thread
+has no AgentRoom plan tools. The transcript keeps the person's original
+message. A descriptor's `checklistToolName` makes the reminder end with a
+sentence naming the runner's tool: Codex in JSON-RPC mode, DeepSeek in managed mode and Claude
+Code always. A custom DeepSeek graph is the operator's, so its turns get the
+generic reminder. Codex `exec` output maps no checklist events, so an `exec` turn shows no
+checklist whatever the agent does.
+
+The reminder is constant, yet it rides every turn, Claude Code's included,
+which costs about 80 words of history per Claude Code turn. That is deliberate.
+The same directions in Claude Code's cached system prompt got a task list in
+one of four live runs.
+
+Live runs so far: Codex and Claude Code each kept a checklist for a three-part
+request and none for a one-sentence follow-up. The Claude Code runs went through
+the SDK and the compiled backend. No run has gone through a client app, and no
+DeepSeek model has been seen calling `todo_write`.
+`docs/plans/CLAUDE_CODE_TURN_CHECKLIST_PLAN.md` records the dated runs.
 
 ## Claude Code
 
@@ -70,6 +95,36 @@ omits `tokenSource`, so a missing field reads as signed in. Bedrock, Vertex, and
 loads no project settings, so a workspace whose project settings supply an API
 key helper can read as signed out here and still run turns.
 
+The turn checklist comes from `update_checklist`, a tool the adapter adds to
+the `agentroom` MCP server (`claudeCode/checklistTool.ts`). The CLI's own task
+tools are deferred behind `ToolSearch`, and the model skipped the load step:
+with those tools named in the system prompt, Sonnet 5.5 kept a task list in one
+of four runs, and with them named in the per-turn reminder it kept none. The
+SDK can keep only an MCP tool out of deferral, so the adapter lists its own
+with `_meta["anthropic/alwaysLoad"]`. That puts the tool in the model's list
+from the first request, as `thread/start` does for Codex's `update_plan`.
+
+The tool belongs to the adapter, not to the shared agent-tool catalog. It
+needs no capability, no turn binding and no dispatcher: each call carries the
+whole checklist, `claudeCode/checklist.ts` reads it off the `tool_use` block on
+the stream and emits a `plan_updated`, and the handler only acknowledges. A
+call with no `steps` array gets an error and leaves the checklist unchanged. The
+server therefore exists on every turn's child, including one whose catalog is
+empty. The tool's description holds the standing rule (two or more steps, the
+whole list each call, not a list in the reply), so the per-turn reminder only
+names it. A subagent's call carries `parent_tool_use_id` and is ignored.
+
+The runner no longer sets `CLAUDE_CODE_ENABLE_TODO_TOOLS`. If the operator
+sets it, the agent also gets `TaskCreate`, `TaskGet`, `TaskList` and
+`TaskUpdate`, and `checklist.ts` still mirrors them: a create applies when its
+result carries the new id, an update or delete applies on its result, and an
+update for an unknown id is ignored. Settling or cancelling the owning turn
+drops pending calls and completed tasks, and a replacement child that reports
+the same native session ID inherits the unfinished ones. An older CLI's
+`TodoWrite` snapshot maps directly. Whichever tool wrote last defines the
+checklist. The mirror is a candidate for removal once the new tool has passed
+its live runs.
+
 Project settings, billing, and isolation are trust decisions rather than runner
 architecture. See
 [`Claude Code workspace configuration and billing`](../safety/TRUST_AND_SAFETY.md#claude-code-workspace-configuration-and-billing).
@@ -80,6 +135,20 @@ Adapters produce a discriminated canonical activity. The shared mapper dispatche
 on `activity.canonical.kind`, not a native kind prefix or runner id. An
 unmapped native event produces no `coding_*` event. Native detail may remain in
 the bounded `native` block for diagnostics.
+
+Codex's turn checklist comes from its `update_plan` tool. codex-cli 0.171
+offers an app-server thread no `update_plan` by default, so `thread/start` and
+`thread/resume` pin `tools.update_plan = { enabled = true }` in the thread's
+`config`. The agent still decides when to call it. Told only to "keep your own
+checklist current", Codex once wrote a markdown list in its reply, so the
+JSON-RPC turn reminder names `update_plan`.
+
+A `plan_updated` step's `status` is always `pending`, `in_progress` or
+`completed`. Each adapter maps its runner's spelling through
+`runner/shared/checklistStatus.ts`, whose tables hold only spellings found in
+that runner's protocol types or fixtures. Any other value, a cancelled item
+included, becomes `pending`. The wire field stays an open string, so older
+clients still decode it.
 
 Clients decide what an activity is from `activity.canonical` and correlate it
 with the runner envelope and stable tool id. Event types, canonical activity
@@ -538,7 +607,10 @@ description, or instruction. `agentTools/jsonSchema.ts` converts each zod
 input schema into the advertised JSON Schema and throws on anything it cannot
 express. No transport branches on a plan tool name.
 `test/agentToolConformance.test.ts` runs one suite against all four transports,
-including a non-plan probe tool that no adapter knows about.
+including a non-plan probe tool that no adapter knows about. The standing
+instruction asks the agent to create a thread plan only when the person asks
+for or agrees to one. While a thread plan runs, the turn checklist breaks down
+its current step.
 
 Creating, editing, and turn settlement never start a turn. `execute_plan`
 records that work started and returns to the calling agent, which does the
@@ -650,6 +722,56 @@ With the question, plan and sketch tools, the catalog is 19 tools. Cursor's
 host frame allows 32. Wire behavior is in the
 [API](../api/API.md#parent-agent-tools), and the trust rules are in
 [trust and safety](../safety/TRUST_AND_SAFETY.md#child-threads).
+
+### Turn suggestion tool
+
+`apps/backend/src/suggestions/` owns the next-step suggestion. Every built-in
+descriptor declares the `suggestions` capability, so a supporting runner's
+model sees one more tool, `suggest_next_step`. That makes the catalog 20
+tools. External ACP descriptors declare no tool transport. The owners are:
+
+- `turnSuggestionModel.ts`: the limits, the one strict zod schema every
+  producer's payload passes, and the sentence a refusal returns.
+- `TurnSuggestionService.ts`: the state. It holds a turn's payload, publishes
+  it when the turn succeeds, drops it on failure or cancel, and clears it
+  when the session's next turn starts or the person dismisses it. It learns
+  of a new turn from `agent_turn_started` on the event bus, which covers
+  person turns and runner-started background turns. It persists nothing.
+- `suggestionTool.ts`: the catalog definition, the handler, the result
+  strings and the standing instruction.
+- `suggestionTurnTools.ts`: `SuggestionTurnTools`, which decides whether a
+  session's turn advertises the tool.
+
+A producer hands the service a validated payload and nothing else. The
+service alone decides holding, publication and clearing, so a second producer
+needs no change outside its own module. The catalog tool is the first.
+
+`SessionTurnTools` constructs the service, exposes it as `suggestions` for
+the routes, joins the handler and instruction to the other families in the
+same binding, and settles the suggestion right after it releases the turn's
+binding. The tool is offered only when all of these hold:
+
+- `turnSuggestionsEnabled` is not off. The definition has no `gate`, because
+  a session family never advertises a gated definition, so the family checks
+  the switch itself.
+- The runner's descriptor offers `suggestions` under this configuration.
+  Codex in `exec` mode has no tool channel and gets nothing.
+- The session has no `parent`. A child thread reports to its parent agent,
+  not to a person reading its transcript.
+- The session has no native thread yet, or its `threadAgentToolIds` holds the
+  tool.
+
+The last rule means a thread started before the tool existed never gains it.
+A native thread keeps the catalog it started with, so offering the tool there
+would put a missing-tool notice in front of every prompt. A thread started
+while the setting was off stays without it for the same reason.
+Runner-started background turns bind no tools, so they produce no suggestion,
+and their start clears the one showing.
+
+The handler reads the bound turn's `runId` as the turn id. It returns a plain
+sentence for every outcome and never throws on bad input. Wire behavior is in
+the [API](../api/API.md#turn-suggestions), and the trust rules are in
+[trust and safety](../safety/TRUST_AND_SAFETY.md#turn-suggestions).
 
 ## Images and turn settings
 

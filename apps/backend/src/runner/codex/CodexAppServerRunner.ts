@@ -22,6 +22,7 @@ import { belongsToTurn, EndedTurns, isSessionThread } from "./threadRouting";
 import { assistantTextFromCodexExecJsonLine, codexExecJsonOutput, codexTextOutputFilter } from "./execOutput";
 import { runnerMetadataFromNotification, completionFromNotification, mapCodexNotification } from "./notificationMapper";
 import {
+  codexUsesJsonRpc,
   effectiveSettings,
   jsonRpcArgs,
   jsonRpcRuntimeSettings,
@@ -169,7 +170,7 @@ export class CodexAppServerRunner implements AgentRunner {
   }
 
   async *run(input: AgentRunnerInput): AsyncIterable<AgentRunnerEvent> {
-    if ((this.config.codexRunnerProtocol ?? "jsonrpc") === "jsonrpc") {
+    if (codexUsesJsonRpc(this.config)) {
       yield* this.runJsonRpc(input);
       return;
     }
@@ -178,10 +179,8 @@ export class CodexAppServerRunner implements AgentRunner {
   }
 
   validateInputParts(inputParts: AgentRunnerInputPart[] | undefined): void {
-    if (!inputParts?.length) return;
-    if ((this.config.codexRunnerProtocol ?? "jsonrpc") !== "jsonrpc") {
-      throw new AgentRunnerInputError("Image attachments require CODEX_RUNNER_PROTOCOL=jsonrpc");
-    }
+    if (!inputParts?.length || codexUsesJsonRpc(this.config)) return;
+    throw new AgentRunnerInputError("Image attachments require CODEX_RUNNER_PROTOCOL=jsonrpc");
   }
 
   async cancel(runId: string): Promise<void> {

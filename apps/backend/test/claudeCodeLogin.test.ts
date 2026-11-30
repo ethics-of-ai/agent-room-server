@@ -6,6 +6,7 @@ import { ClaudeCodeRunner } from "../src/runner/claudeCode/ClaudeCodeRunner";
 import { claudeCodeLoginCheck } from "../src/runner/claudeCode/discovery";
 import type { ClaudeCodeQuery, ClaudeCodeQueryFunction } from "../src/runner/claudeCode/sdk";
 import type { ServiceConfig } from "../src/domain/models";
+import { loadMcpServer } from "./support/claudeMcpServer";
 
 /// Capability discovery reads the CLI's signed-in account next to the model
 /// list, so readiness can say "not signed in" before a turn fails on it. The
@@ -81,7 +82,7 @@ describe("Claude Code login check", () => {
       const fn = await harness.loadQuery();
       return (params) => ({ ...fn(params), accountInfo: undefined });
     };
-    const runner = new ClaudeCodeRunner(await config(), { loadQuery });
+    const runner = new ClaudeCodeRunner(await config(), { loadMcpServer, loadQuery });
     const capabilities = await runner.getCapabilities();
     expect(capabilities.error).toBeUndefined();
     expect(capabilities.checks).toEqual([expect.objectContaining({ id: "claude_login", status: "not_checked" })]);
@@ -93,7 +94,7 @@ describe("Claude Code login check", () => {
       { tokenSource: "none", apiProvider: "firstParty" },
       { email: "a@b.c", subscriptionType: "Claude Max", apiProvider: "firstParty" }
     ]);
-    const runner = new ClaudeCodeRunner(await config(), { loadQuery: harness.loadQuery });
+    const runner = new ClaudeCodeRunner(await config(), { loadMcpServer, loadQuery: harness.loadQuery });
 
     const signedOut = await runner.getCapabilities();
     expect(signedOut.checks?.[0]?.status).toBe("unavailable");
@@ -114,7 +115,7 @@ describe("Claude Code login check", () => {
       { email: "a@b.c", subscriptionType: "Claude Max", apiProvider: "firstParty" },
       { tokenSource: "none", apiProvider: "firstParty" }
     ]);
-    const runner = new ClaudeCodeRunner(await config(), { loadQuery: harness.loadQuery });
+    const runner = new ClaudeCodeRunner(await config(), { loadMcpServer, loadQuery: harness.loadQuery });
 
     expect((await runner.getCapabilities()).checks?.[0]?.status).toBe("ready");
     expect((await runner.getCapabilities()).checks?.[0]?.status).toBe("ready");

@@ -18,11 +18,10 @@ final class BackendSupervisorManagedSettingsTests: XCTestCase {
         XCTAssertEqual(supervisor.managedSettings.runnerKind, "claude_code")
         XCTAssertEqual(supervisor.managedSettings.terminalEnabled, true)
         XCTAssertEqual(supervisor.managedSettings.sceneEngineEnabled, false)
-        XCTAssertEqual(supervisor.managedSettings.codexWorkspaceNetworkAccess, true)
-        XCTAssertEqual(
-            supervisor.managedSettings.codexSandboxMode,
-            ManagedBackendSettings.codexSandboxModeDangerFullAccess
-        )
+        // Codex defaults to full access, so the retired network toggle seeds
+        // neither key in either state.
+        XCTAssertNil(supervisor.managedSettings.codexWorkspaceNetworkAccess)
+        XCTAssertNil(supervisor.managedSettings.codexSandboxMode)
         // Seeded to disk, not just held in memory, so the backend reads the same
         // values on its next launch.
         let settingsURL = ManagedSettingsFileStore.fileURL(forAgentRoomHomePath: root.path)
@@ -33,17 +32,75 @@ final class BackendSupervisorManagedSettingsTests: XCTestCase {
         let root = temporaryRootURL()
         let defaults = makeDefaults(rootURL: root)
         defaults.set("claude_code", forKey: "runnerKind")
-        let settingsURL = ManagedSettingsFileStore.fileURL(forAgentRoomHomePath: root.path)
-        try FileManager.default.createDirectory(
-            at: settingsURL.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
-        try Data(#"{"runnerKind":"codex"}"#.utf8).write(to: settingsURL)
+        try writeSettingsFile(#"{"runnerKind":"codex"}"#, root: root)
 
         let supervisor = makeSupervisor(defaults: defaults)
 
         XCTAssertEqual(supervisor.managedSettings.runnerKind, "codex")
         XCTAssertEqual(supervisor.setupReadiness.resolvedRunnerKind, "codex")
+    }
+
+    func testClearsTheRetiredCodexTogglePairOnceSoFullAccessApplies() throws {
+        let root = temporaryRootURL()
+        let defaults = makeDefaults(rootURL: root)
+        let settingsURL = try writeSettingsFile(
+            #"{"schemaVersion":2,"global":{"runnerKind":"codex"},"runners":{"codex":{"sandboxMode":"workspace-write","workspaceNetworkAccess":false}}}"#,
+            root: root
+        )
+
+        let supervisor = makeSupervisor(defaults: defaults)
+
+        XCTAssertNil(supervisor.managedSettings.codexSandboxMode)
+        XCTAssertNil(supervisor.managedSettings.codexWorkspaceNetworkAccess)
+        XCTAssertFalse(supervisor.displayedCodexSandboxEnabled)
+        let onDisk = ManagedSettingsFileStore().read(at: settingsURL).settings
+        XCTAssertNil(onDisk.codexSandboxMode)
+        XCTAssertEqual(onDisk.runnerKind, "codex")
+
+        // The operator sandboxes Codex afterwards. The next launch keeps it.
+        supervisor.updateCodexSandboxEnabled(true)
+        try ManagedSettingsFileStore().update(at: settingsURL) { $0.codexWorkspaceNetworkAccess = false }
+        let relaunched = makeSupervisor(defaults: defaults)
+        XCTAssertEqual(
+            relaunched.managedSettings.codexSandboxMode,
+            ManagedBackendSettings.codexSandboxModeWorkspaceWrite
+        )
+        XCTAssertTrue(relaunched.displayedCodexSandboxEnabled)
+    }
+
+    func testClearsTheRetiredOnPairSoALaterSandboxHasNoNetwork() throws {
+        let root = temporaryRootURL()
+        let settingsURL = try writeSettingsFile(
+            #"{"schemaVersion":2,"runners":{"codex":{"sandboxMode":"danger-full-access","workspaceNetworkAccess":true}}}"#,
+            root: root
+        )
+
+        let supervisor = makeSupervisor(defaults: makeDefaults(rootURL: root))
+
+        XCTAssertNil(supervisor.managedSettings.codexSandboxMode)
+        XCTAssertNil(supervisor.managedSettings.codexWorkspaceNetworkAccess)
+        XCTAssertFalse(supervisor.displayedCodexSandboxEnabled)
+
+        supervisor.updateCodexSandboxEnabled(true)
+        let onDisk = ManagedSettingsFileStore().read(at: settingsURL).settings
+        XCTAssertEqual(onDisk.codexSandboxMode, ManagedBackendSettings.codexSandboxModeWorkspaceWrite)
+        XCTAssertNil(onDisk.codexWorkspaceNetworkAccess)
+    }
+
+    func testKeepsACodexSandboxTheOperatorWidenedWithNetworkAccess() throws {
+        let root = temporaryRootURL()
+        try writeSettingsFile(
+            #"{"schemaVersion":2,"runners":{"codex":{"sandboxMode":"workspace-write","workspaceNetworkAccess":true}}}"#,
+            root: root
+        )
+
+        let supervisor = makeSupervisor(defaults: makeDefaults(rootURL: root))
+
+        XCTAssertEqual(
+            supervisor.managedSettings.codexSandboxMode,
+            ManagedBackendSettings.codexSandboxModeWorkspaceWrite
+        )
+        XCTAssertEqual(supervisor.managedSettings.codexWorkspaceNetworkAccess, true)
     }
 
     func testMigratesLegacyReasoningEffortFromKeychainIntoManagedSettings() throws {
@@ -68,14 +125,9 @@ final class BackendSupervisorManagedSettingsTests: XCTestCase {
 
     func testLegacyReasoningMigrationRefreshesTheFilesSchemaVersion() throws {
         let root = temporaryRootURL()
-        let settingsURL = ManagedSettingsFileStore.fileURL(forAgentRoomHomePath: root.path)
-        try FileManager.default.createDirectory(
-            at: settingsURL.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
         // An absent schemaVersion is the flat version-1 document this migration
         // must convert whole when it adds the former Keychain preference.
-        try Data(#"{"runnerKind":"codex"}"#.utf8).write(to: settingsURL)
+        let settingsURL = try writeSettingsFile(#"{"runnerKind":"codex"}"#, root: root)
         let secretStore = StubBackendSecretStore()
         secretStore.values.legacyCodexReasoningEffort = "high"
 
@@ -183,16 +235,11 @@ final class BackendSupervisorManagedSettingsTests: XCTestCase {
     /// set from a paired client ran on this Mac with nothing here saying so.
     func testSettingsThisBuildCannotAddressAreSurfacedAndStillPreserved() throws {
         let root = temporaryRootURL()
-        let settingsURL = ManagedSettingsFileStore.fileURL(forAgentRoomHomePath: root.path)
-        try FileManager.default.createDirectory(
-            at: settingsURL.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
         let document = """
         {"schemaVersion":2,"global":{"runnerKind":"codex"},\
         "runners":{"acp_gemini":{"permissionPolicy":"auto_allow"}}}
         """
-        try Data(document.utf8).write(to: settingsURL)
+        let settingsURL = try writeSettingsFile(document, root: root)
 
         let supervisor = makeSupervisor(defaults: makeDefaults(rootURL: root))
 
@@ -214,13 +261,8 @@ final class BackendSupervisorManagedSettingsTests: XCTestCase {
 
     func testUnusableFileIsReportedAndNeverMergedInto() throws {
         let root = temporaryRootURL()
-        let settingsURL = ManagedSettingsFileStore.fileURL(forAgentRoomHomePath: root.path)
-        try FileManager.default.createDirectory(
-            at: settingsURL.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
         let original = #"{"terminalEnabled":"yes"}"#
-        try Data(original.utf8).write(to: settingsURL)
+        let settingsURL = try writeSettingsFile(original, root: root)
 
         let supervisor = makeSupervisor(defaults: makeDefaults(rootURL: root))
         XCTAssertNotNil(supervisor.managedSettingsIssue)
@@ -331,12 +373,7 @@ final class BackendSupervisorManagedSettingsTests: XCTestCase {
     /// the file is rollback-safe merely because its shape is already version 1.
     func testLegacyFileStillReportsAnIncompatibleDefaultRunnerAsTheRollbackBlocker() throws {
         let root = temporaryRootURL()
-        let settingsURL = ManagedSettingsFileStore.fileURL(forAgentRoomHomePath: root.path)
-        try FileManager.default.createDirectory(
-            at: settingsURL.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
-        try Data(#"{"runnerKind":"deepseek"}"#.utf8).write(to: settingsURL)
+        try writeSettingsFile(#"{"runnerKind":"deepseek"}"#, root: root)
 
         let supervisor = makeSupervisor(defaults: makeDefaults(rootURL: root))
 
@@ -409,6 +446,17 @@ final class BackendSupervisorManagedSettingsTests: XCTestCase {
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
         addTeardownBlock { try? FileManager.default.removeItem(at: root) }
         return root
+    }
+
+    @discardableResult
+    private func writeSettingsFile(_ json: String, root: URL) throws -> URL {
+        let settingsURL = ManagedSettingsFileStore.fileURL(forAgentRoomHomePath: root.path)
+        try FileManager.default.createDirectory(
+            at: settingsURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        try Data(json.utf8).write(to: settingsURL)
+        return settingsURL
     }
 
     private func makeDefaults(rootURL: URL) -> UserDefaults {

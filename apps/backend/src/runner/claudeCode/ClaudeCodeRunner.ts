@@ -18,11 +18,8 @@ import { delay, withTimeout } from "../shared/asyncUtils";
 import { arrayValue, objectValue, stringValue } from "../shared/jsonValues";
 import { compactionThresholdFromContextUsage } from "./contextUsage";
 import { discoverClaudeCodeCapabilities } from "./discovery";
-import {
-  runnerMetadataFromMessage,
-  completionFromClaudeCodeMessage,
-  mapClaudeCodeMessage
-} from "./messageMapper";
+import { runnerMetadataFromMessage, completionFromClaudeCodeMessage, mapClaudeCodeMessage } from "./messageMapper";
+import { ClaudeCodeChecklist } from "./checklist";
 import {
   loadClaudeCodeMcpServerFactory,
   loadClaudeCodeQuery,
@@ -49,7 +46,7 @@ import { PersistentRunnerSessionHost } from "../shared/PersistentRunnerSessionHo
 import { PendingQuestionRequests, type QuestionAnswerResult } from "../shared/PendingQuestionRequests";
 import { runnerDescriptor } from "../registry";
 import { ClaudeCodeBackgroundTasks } from "./backgroundTasks";
-import type { ClaudeCodeActiveTurn, ClaudeCodeRunnerSession } from "./runnerSession";
+import { clearActiveTurn, newActiveTurn, pushTurnStarted, type ClaudeCodeActiveTurn, type ClaudeCodeRunnerSession } from "./runnerSession";
 import { decideClaudeCodeToolUse } from "./toolDecision";
 
 const CAPABILITIES_CACHE_TTL_MS = 5 * 60_000;
@@ -71,6 +68,7 @@ export class ClaudeCodeRunner implements AgentRunner {
   // its conversation (SDK `resume`, which reloads the on-disk transcript)
   // instead of silently starting a fresh thread with no memory.
   private readonly sessions: PersistentRunnerSessionHost<ClaudeCodeRunnerSession>;
+  private readonly resumeChecklists = new Map<string, { nativeId: string; checklist: ClaudeCodeChecklist }>();
   private readonly loadQuery: ClaudeCodeQueryLoader;
   private readonly loadMcpServer: ClaudeCodeMcpServerLoader;
   // Clarifying-question batches held open for a human answer, keyed by the
@@ -166,10 +164,10 @@ export class ClaudeCodeRunner implements AgentRunner {
 
       await this.applyTurnSettings(session, settings);
       const registered = input.tools?.binding.allowedNames.length
-        ? await (session.tools?.registeredNames(session.query) ?? new Set<string>())
+        ? await session.tools.registeredNames(session.query)
         : new Set<string>();
       const prompt = promptWithRegisteredTools(input, registered, "claude_code");
-      if (input.tools) session.tools?.bindTurn(input.runId, input.tools.binding);
+      if (input.tools) session.tools.bindTurn(input.runId, input.tools.binding);
       this.readCompactionThreshold(session, activeTurn);
       pushTurnStarted(session, activeTurn);
       activeTurn.sendUuid = randomUUID();
@@ -210,11 +208,9 @@ export class ClaudeCodeRunner implements AgentRunner {
       this.activeTurns.delete(runId);
       const session = bound.session;
       if (session) {
-        session.tools?.releaseTurn(runId);
+        session.tools.releaseTurn(runId);
         this.sessions.touch(session);
-        if (session.activeTurn === activeTurn) {
-          session.activeTurn = undefined;
-        }
+        clearActiveTurn(session, activeTurn);
         // A question belongs to the turn that asked it; nothing may stay open
         // for a person once the turn has settled.
         this.questions.releaseSession(session.key);
@@ -266,9 +262,7 @@ export class ClaudeCodeRunner implements AgentRunner {
     active.turn.completedByProtocol = true;
     active.turn.finalEvent = { type: "run_failed", error: "Claude Code turn interrupted" };
     active.turn.queue.close();
-    if (active.session.activeTurn === active.turn) {
-      active.session.activeTurn = undefined;
-    }
+    clearActiveTurn(active.session, active.turn);
     // The interrupt aborts the callback's signal, which cancels the wait; this
     // covers an SDK that never aborted it.
     this.questions.releaseSession(active.session.key);
@@ -288,6 +282,7 @@ export class ClaudeCodeRunner implements AgentRunner {
   // the resumable SDK session id — an explicitly deleted session must never
   // be silently resumed.
   async closeSession(sessionId: string): Promise<void> {
+    this.resumeChecklists.delete(sessionId);
     this.sessions.close(sessionId);
   }
 
@@ -317,6 +312,7 @@ export class ClaudeCodeRunner implements AgentRunner {
   async dispose(): Promise<void> {
     this.questions.releaseAll();
     this.sessions.disposeAll();
+    this.resumeChecklists.clear();
     this.activeTurns.clear();
   }
 
@@ -345,13 +341,14 @@ export class ClaudeCodeRunner implements AgentRunner {
     const canUseTool: ClaudeCodeCanUseTool | undefined = this.config.clarifyingQuestionsEnabled !== false
       ? (toolName, toolInput, options) => decideClaudeCodeToolUse(this.questions, key, () => session, toolName, toolInput, options)
       : undefined;
-    const tools = input.tools?.catalog.length ? new ClaudeSessionTools(await this.loadMcpServer(), input.tools.catalog) : undefined;
+    // Built even for an empty catalog: the server also carries the checklist tool.
+    const tools = new ClaudeSessionTools(await this.loadMcpServer(), input.tools?.catalog ?? []);
     const query = queryFunction({
       prompt: sessionInput,
       options: claudeCodeQueryOptions(this.config, input.workspacePath, settings, {
         ...(resumeSessionId ? { resume: resumeSessionId } : {}),
         ...(canUseTool ? { canUseTool } : {}),
-        ...(tools ? { agentTools: { ...tools.queryOptions(), ...(input.tools?.instructions ? { instructions: input.tools.instructions } : {}) } } : {})
+        agentTools: { ...tools.queryOptions(), ...(input.tools?.instructions ? { instructions: input.tools.instructions } : {}) }
       })
     });
     session = {
@@ -361,7 +358,8 @@ export class ClaudeCodeRunner implements AgentRunner {
       model: settings.model,
       effort: settings.effort,
       toolUses: new Map(),
-      ...(tools ? { tools } : {}),
+      checklist: new ClaudeCodeChecklist(),
+      tools,
       ...(this.config.artifactsEnabled !== false ? { toolApps: new ClaudeCodeToolApps(query) } : {}),
       turnsAwaitingResult: [],
       background: new ClaudeCodeBackgroundTasks((tasks) => this.backgroundListener?.tasksChanged({ sessionId: key, tasks }))
@@ -385,14 +383,16 @@ export class ClaudeCodeRunner implements AgentRunner {
   }
 
   private handleSessionMessage(session: ClaudeCodeRunnerSession, message: unknown, toolApps: AgentRunnerEvent[] = []): void {
-    this.sessions.touch(session);
+    if (this.sessions.acquire(session.key) !== session) return;
     const object = objectValue(message);
-    if (object) {
-      session.sdkSessionId ??= runnerMetadataFromMessage(object).nativeSessionId;
-      // Record eagerly rather than at death: the child can die on any path,
-      // and the id is what lets the next turn resume the conversation.
-      if (session.sdkSessionId) {
-        this.sessions.rememberResumableId(session.key, session.sdkSessionId);
+    if (!session.sdkSessionId && object) {
+      const nativeId = runnerMetadataFromMessage(object).nativeSessionId;
+      if (nativeId) {
+        const previous = this.resumeChecklists.get(session.key);
+        if (previous?.nativeId === nativeId) session.checklist = previous.checklist.forResumedChild();
+        session.sdkSessionId = nativeId;
+        this.resumeChecklists.set(session.key, { nativeId, checklist: session.checklist });
+        this.sessions.rememberResumableId(session.key, nativeId);
       }
     }
     session.background.observe(message);
@@ -410,7 +410,7 @@ export class ClaudeCodeRunner implements AgentRunner {
     // active turn. With none, the call fails closed: a turn is awaited before
     // its prompt is sent, so none of its own calls can arrive earlier.
     const owner = session.turnsAwaitingResult.find((turn) => !turn.finalEvent);
-    if (owner) session.tools?.observe(message, owner.runId);
+    if (owner) session.tools.observe(message, owner.runId);
     const target = completion
       ? this.resolveCompletionOwner(session, completion, object)
       : session.activeTurn;
@@ -423,12 +423,14 @@ export class ClaudeCodeRunner implements AgentRunner {
     }
 
     if (target && !target.finalEvent) {
-      for (const event of [...mapClaudeCodeMessage(message, session.toolUses), ...toolApps]) {
+      const checklist = session.checklist.observe(message);
+      for (const event of [...mapClaudeCodeMessage(message, session.toolUses), ...checklist, ...toolApps]) {
         target.queue.push(event);
       }
     }
 
     if (completion && target && !target.finalEvent) {
+      if (target === session.activeTurn) session.checklist.turnEnded();
       target.completedByProtocol = true;
       target.finalEvent = completion;
       target.queue.close();
@@ -562,24 +564,6 @@ export class ClaudeCodeRunner implements AgentRunner {
       session.effort = settings.effort;
     }
   }
-}
-
-function newActiveTurn(runId: string): ClaudeCodeActiveTurn {
-  return { runId, queue: new AsyncEventQueue<AgentRunnerEvent>(), completedByProtocol: false };
-}
-
-function pushTurnStarted(session: ClaudeCodeRunnerSession, turn: ClaudeCodeActiveTurn): void {
-  const nativeSessionId = session.sdkSessionId;
-  turn.queue.push({
-    type: "agent_activity",
-    activity: {
-      kind: "claude_code_turn_started",
-      title: "Turn started",
-      content: nativeSessionId ? { session_id: nativeSessionId } : {},
-      canonical: { kind: "turn_started" },
-      runner: nativeSessionId ? { nativeSessionId } : {}
-    }
-  });
 }
 
 function isSystemInit(object: Record<string, unknown>): boolean {

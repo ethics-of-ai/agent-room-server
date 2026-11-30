@@ -192,6 +192,18 @@ describe("plan tool advertisement", () => {
   });
 });
 
+describe("plan tools instruction", () => {
+  it("tells the agent which horizon to use", () => {
+    const lines = PLAN_TOOLS_INSTRUCTION.split("\n");
+    expect(lines).toContain("Create a thread plan only when the person asks for a plan, or agrees to one you offered, for work that will take more than one turn.");
+    expect(lines).toContain("While a thread plan runs, the checklist breaks down the current plan step. Ticking checklist items never changes the plan; only plan tools do.");
+    // The lines the plan tools contract cites stay.
+    expect(PLAN_TOOLS_INSTRUCTION).toContain("call get_plan, reassess, and send a new mutation");
+    expect(PLAN_TOOLS_INSTRUCTION).toContain("a summary that addresses the completion criteria");
+    expect(PLAN_TOOLS_INSTRUCTION).toContain("Never claim a plan was saved or updated without a successful result.");
+  });
+});
+
 describe("plan turn context", () => {
   const plan = (description: string): ThreadPlan => ({
     id: "plan-1", revision: 7, objective: "o", completionCriteria: "c",

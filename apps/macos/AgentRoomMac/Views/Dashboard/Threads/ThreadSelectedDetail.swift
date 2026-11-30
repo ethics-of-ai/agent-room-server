@@ -3,8 +3,10 @@ import SwiftUI
 struct ThreadSelectedDetail: View {
     var session: AgentSession
     var branch: String
-    var messages: [AgentSessionMessage]
+    var rows: [ThreadTranscriptRow]
+    var checklists: ThreadTurnChecklists
     var events: [AgentRoomEvent]
+    var planState: ThreadPlanLoadState?
     var isCancelling: Bool
     var stopAction: () -> Void
     @State private var tab: ThreadContentTab = .transcript
@@ -19,16 +21,12 @@ struct ThreadSelectedDetail: View {
             }
             .modifier(ThreadContentPickerStyle())
             ZStack {
-                ThreadMessageListCard(messages: messages)
-                    .opacity(tab == .transcript ? 1 : 0)
-                    .allowsHitTesting(tab == .transcript)
-                    .disabled(tab != .transcript)
-                    .accessibilityHidden(tab != .transcript)
+                ThreadMessageListCard(rows: rows, checklists: checklists)
+                    .hiddenInPlace(tab != .transcript)
                 ThreadEventListCard(events: events)
-                    .opacity(tab == .events ? 1 : 0)
-                    .allowsHitTesting(tab == .events)
-                    .disabled(tab != .events)
-                    .accessibilityHidden(tab != .events)
+                    .hiddenInPlace(tab != .events)
+                ThreadPlanTab(state: planState)
+                    .hiddenInPlace(tab != .plan)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }

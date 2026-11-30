@@ -8,6 +8,7 @@ import type { ClaudeCodeQuery, ClaudeCodeQueryFunction } from "../src/runner/cla
 import type { ServiceConfig } from "../src/domain/models";
 import type { AgentBackgroundTask, AgentFinishedBackgroundTask } from "../src/domain/backgroundWork";
 import type { AgentRunnerBackgroundListener, AgentRunnerEvent } from "../src/runner/AgentRunner";
+import { loadMcpServer } from "./support/claudeMcpServer";
 
 // SDK shapes below are trimmed from a 2026-10-13 wire capture against SDK
 // 0.3.296 (see docs/plans/BACKGROUND_TASKS_PLAN.md, "Claude Code wire behavior").
@@ -137,7 +138,7 @@ function startFirstTurn(runner: ClaudeCodeRunner): Promise<AgentRunnerEvent[]> {
 describe("Claude Code background tasks", () => {
   it("sends each prompt with a uuid and asks for subagent progress summaries", async () => {
     const { loadQuery, queries } = harness();
-    const runner = new ClaudeCodeRunner(await config(), { loadQuery });
+    const runner = new ClaudeCodeRunner(await config(), { loadMcpServer, loadQuery });
     const events = await startFirstTurn(runner);
 
     expect(events.at(-1)).toEqual({ type: "run_succeeded", message: "started." });
@@ -147,7 +148,7 @@ describe("Claude Code background tasks", () => {
 
   it("reports the live list from the level signal, leaving out ambient tasks", async () => {
     const { loadQuery, queries } = harness();
-    const runner = new ClaudeCodeRunner(await config(), { loadQuery });
+    const runner = new ClaudeCodeRunner(await config(), { loadMcpServer, loadQuery });
     const { listener, taskLists } = recordingListener();
     runner.watchBackgroundWork(listener);
     await startFirstTurn(runner);
@@ -178,7 +179,7 @@ describe("Claude Code background tasks", () => {
 
   it("turns the agent's own reply into a turn the service starts", async () => {
     const { loadQuery, queries } = harness();
-    const runner = new ClaudeCodeRunner(await config(), { loadQuery });
+    const runner = new ClaudeCodeRunner(await config(), { loadMcpServer, loadQuery });
     const { listener, turns } = recordingListener();
     runner.watchBackgroundWork(listener);
     await startFirstTurn(runner);
@@ -218,7 +219,7 @@ describe("Claude Code background tasks", () => {
 
   it("keeps a notification that arrives during an agent turn for the next one", async () => {
     const { loadQuery, queries } = harness();
-    const runner = new ClaudeCodeRunner(await config(), { loadQuery });
+    const runner = new ClaudeCodeRunner(await config(), { loadMcpServer, loadQuery });
     const { listener, turns } = recordingListener();
     runner.watchBackgroundWork(listener);
     await startFirstTurn(runner);
@@ -247,7 +248,7 @@ describe("Claude Code background tasks", () => {
 
   it("drops a refused agent turn's events and keeps serving the person's turns", async () => {
     const { loadQuery, queries } = harness();
-    const runner = new ClaudeCodeRunner(await config(), { loadQuery });
+    const runner = new ClaudeCodeRunner(await config(), { loadMcpServer, loadQuery });
     const { listener, turns } = recordingListener({ accept: false });
     runner.watchBackgroundWork(listener);
     await startFirstTurn(runner);
@@ -273,7 +274,7 @@ describe("Claude Code background tasks", () => {
       query.output.push(textDelta("pong"));
       query.output.push({ type: "result", subtype: "success", result: "pong", session_id: "sdk-1", user_message_uuid: uuid, user_message_uuids: [uuid], origin: { kind: "task-notification" } });
     });
-    const runner = new ClaudeCodeRunner(await config(), { loadQuery });
+    const runner = new ClaudeCodeRunner(await config(), { loadMcpServer, loadQuery });
     const { listener } = recordingListener({ accept: false });
     runner.watchBackgroundWork(listener);
     await startFirstTurn(runner);
@@ -301,7 +302,7 @@ describe("Claude Code background tasks", () => {
         user_message_uuids: [sendUuids[1], sendUuids[2]]
       });
     });
-    const runner = new ClaudeCodeRunner(await config(), { loadQuery });
+    const runner = new ClaudeCodeRunner(await config(), { loadMcpServer, loadQuery });
     await startFirstTurn(runner);
 
     const interrupted = drain(runner.run({ runId: "turn-2", sessionId: "session-1", workspacePath: "/tmp/workspace", prompt: "Long task" }));
@@ -319,7 +320,7 @@ describe("Claude Code background tasks", () => {
       sendUuids.push(String(message.uuid));
       if (sendUuids.length === 1) echoingTurn(message, query);
     });
-    const runner = new ClaudeCodeRunner(await config(), { loadQuery });
+    const runner = new ClaudeCodeRunner(await config(), { loadMcpServer, loadQuery });
     const { listener, turns } = recordingListener();
     runner.watchBackgroundWork(listener);
     await startFirstTurn(runner);
@@ -348,7 +349,7 @@ describe("Claude Code background tasks", () => {
 
   it("starts a re-run under the same task id afresh", async () => {
     const { loadQuery, queries } = harness();
-    const runner = new ClaudeCodeRunner(await config(), { loadQuery });
+    const runner = new ClaudeCodeRunner(await config(), { loadMcpServer, loadQuery });
     const { listener, taskLists } = recordingListener();
     runner.watchBackgroundWork(listener);
     await startFirstTurn(runner);
@@ -370,7 +371,7 @@ describe("Claude Code background tasks", () => {
 
   it("keeps a child with live tasks from being reaped, and empties the list when it ends", async () => {
     const { loadQuery, queries } = harness();
-    const runner = new ClaudeCodeRunner(await config(), { loadQuery, idleSessionTimeoutMs: 20 });
+    const runner = new ClaudeCodeRunner(await config(), { loadMcpServer, loadQuery, idleSessionTimeoutMs: 20 });
     const { listener, taskLists } = recordingListener();
     runner.watchBackgroundWork(listener);
     await startFirstTurn(runner);
@@ -388,7 +389,7 @@ describe("Claude Code background tasks", () => {
 
   it("stops a live task and refuses one it does not list", async () => {
     const { loadQuery, queries } = harness();
-    const runner = new ClaudeCodeRunner(await config(), { loadQuery });
+    const runner = new ClaudeCodeRunner(await config(), { loadMcpServer, loadQuery });
     const { listener, taskLists } = recordingListener();
     runner.watchBackgroundWork(listener);
     await startFirstTurn(runner);

@@ -10,4 +10,11 @@ struct CodedRefusalBody: Decodable {
     var currentRevision: Int?
     var message: String?
     var statusCode: Int?
+
+    /// Fastify's own reply to a route it does not have, which is how a
+    /// backend older than the route answers. It carries `statusCode` and a
+    /// "Route GET:…" message; a route's own `404` carries only `error`.
+    var isRouteMiss: Bool {
+        statusCode == 404 && message?.hasPrefix("Route ") == true
+    }
 }

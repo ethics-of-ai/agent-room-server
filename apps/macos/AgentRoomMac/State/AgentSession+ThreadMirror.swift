@@ -150,7 +150,7 @@ private extension CodingAgentEventPayload {
             if let explanation, !explanation.isEmpty {
                 return explanation
             }
-            return plan.map { "\($0.count) plan steps" } ?? "Plan updated"
+            return "Checklist updated"
         case .diffUpdated:
             return summary ?? files.map { "\($0.count) files changed" } ?? "Diff updated"
         case .artifactStarted:

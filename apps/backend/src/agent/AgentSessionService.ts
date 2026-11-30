@@ -1,8 +1,4 @@
-import {
-  AgentTurnContextAssemblyError,
-  type AgentTurnContextAssembler,
-  type AssembledAgentTurnInput
-} from "./AgentTurnContextAssembler";
+import { AgentTurnContextAssemblyError, type AgentTurnContextAssembler, type AssembledAgentTurnInput } from "./AgentTurnContextAssembler";
 import type {
   AgentSession,
   AgentSessionMessage,
@@ -51,6 +47,7 @@ import {
 import type { PlanReadResult, PlanTurnOutcome, ThreadPlanService } from "../plans/ThreadPlanService";
 import { createSessionPlans, type ThreadPlanTurnTools } from "../plans/planTurnTools";
 import { SessionTurnTools, type SessionSketches } from "./SessionTurnTools";
+import { turnChecklistsForSession, type StoredTurnChecklist } from "./turnChecklists";
 import type { PlanPersistedState } from "../plans/planModel";
 
 export {
@@ -107,7 +104,7 @@ export class AgentSessionService {
       snapshot: (id, plan) => this.snapshot(id, plan),
       runnerConfig: deps.runnerConfig
     }));
-    this.turnTools = new SessionTurnTools(this.planTools, { sketches: deps.sketches, runnerConfig: deps.runnerConfig, sessions: this.sessions,
+    this.turnTools = new SessionTurnTools(this.planTools, { sketches: deps.sketches, runnerConfig: deps.runnerConfig, eventBus: deps.eventBus, sessions: this.sessions,
       turns: this.turns, activity: (session, turn, activity) => this.runnerEvents.apply(session, turn, { type: "agent_activity", activity }) });
     this.runnerEvents = new AgentTurnEventApplier({
       eventBus: deps.eventBus,
@@ -249,16 +246,18 @@ export class AgentSessionService {
   }
 
   listSessionMessages(sessionId: string): AgentSessionMessage[] | undefined {
-    if (!this.sessions.has(sessionId)) return undefined;
-    return this.messages.list(sessionId);
+    return this.sessions.has(sessionId) ? this.messages.list(sessionId) : undefined;
+  }
+
+  listTurnChecklists(sessionId: string): StoredTurnChecklist[] | undefined {
+    return this.sessions.has(sessionId) ? turnChecklistsForSession(this.turns.values(), sessionId) : undefined;
   }
 
   // Accumulated artifact snapshots for reconnect/late-join: the WS stream only
   // carries deltas and its bounded recent-event replay drops early ones on long
   // sketches, so clients seed from this on session open.
   listSessionArtifacts(sessionId: string): ArtifactSnapshot[] | undefined {
-    if (!this.sessions.has(sessionId)) return undefined;
-    return this.deps.artifacts?.snapshot(sessionId) ?? [];
+    return this.sessions.has(sessionId) ? (this.deps.artifacts?.snapshot(sessionId) ?? []) : undefined;
   }
 
   getStatusSnapshot(recentEvents: unknown[]): StatusSnapshot {

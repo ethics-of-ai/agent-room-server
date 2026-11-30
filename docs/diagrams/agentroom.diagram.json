@@ -80,7 +80,7 @@
     { "id": "runner-claude", "from": "runner-boundary", "to": "claude-runner", "kind": "sync" },
     { "id": "codex-child", "from": "codex-runner", "to": "codex-proc", "label": "app-server JSON-RPC", "kind": "sync" },
     { "id": "claude-child", "from": "claude-runner", "to": "claude-proc", "label": "Agent SDK", "kind": "sync" },
-    { "id": "codex-writes", "from": "codex-proc", "to": "workspace-dir", "label": "workspace-write sandbox", "kind": "read_write" },
+    { "id": "codex-writes", "from": "codex-proc", "to": "workspace-dir", "label": "full access, sandbox opt-in", "kind": "read_write" },
     { "id": "claude-writes", "from": "claude-proc", "to": "workspace-dir", "label": "bypassPermissions", "kind": "read_write" },
 
     { "id": "scene-compile", "from": "scene-service", "to": "diagram-compiler", "label": "compose on read", "kind": "sync" },

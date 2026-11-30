@@ -7,6 +7,7 @@ import type { CodingAgentTurnSettings, ServiceConfig } from "../../domain/models
 import { defaultClaudeCodeLoadWorkspaceSkills, defaultClaudeCodePermissionMode } from "../../domain/runnerDefaults";
 import type { AgentRunnerInputPart } from "../AgentRunner";
 import { commandAudit } from "../shared/commandAudit";
+import { CLAUDE_CODE_CHECKLIST_TOOL_USE_NAME } from "./agentTools";
 import type { ClaudeCodeCanUseTool } from "./sdk";
 import { DIAGRAM_PROMPT_INSTRUCTION } from "../../scene/diagram/prompt";
 
@@ -48,6 +49,15 @@ export function claudeCodeEffort(value: string | undefined): ClaudeCodeEffortLev
   throw new Error(`Claude Code does not offer the reasoning effort "${value}"`);
 }
 
+/**
+ * AgentRoom's checklist tool, named in the turn checklist reminder. Every
+ * turn's child has it in its tool list (`checklistTool.ts`), so the name holds
+ * for any configuration.
+ */
+export function claudeCodeChecklistToolName(): string {
+  return CLAUDE_CODE_CHECKLIST_TOOL_USE_NAME;
+}
+
 // Billing source must be deterministic: unless the operator explicitly opts
 // into inherited provider credentials, scrub every ANTHROPIC_* variable and
 // the Claude Code OAuth token so the spawned CLI falls through to the Mac
@@ -61,6 +71,9 @@ export function claudeCodeEffort(value: string | undefined): ClaudeCodeEffortLev
 export function claudeCodeChildEnv(config: ServiceConfig): Record<string, string | undefined> {
   const env: Record<string, string | undefined> = { ...process.env };
   delete env.AUTH_TOKEN;
+  // `CLAUDE_CODE_ENABLE_TODO_TOOLS` passes through untouched and AgentRoom
+  // leaves it unset: the CLI defers the task tools it turns on, and the agent
+  // has AgentRoom's own always-loaded checklist tool.
   if (config.claudeCodeInheritProviderAuth) return env;
   for (const name of Object.keys(env)) {
     if (name.startsWith("ANTHROPIC_")) delete env[name];

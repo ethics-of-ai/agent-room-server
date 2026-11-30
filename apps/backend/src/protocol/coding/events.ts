@@ -32,6 +32,7 @@ import type {
   CodingRunnerMetadata
 } from "./eventSchemas";
 import { boundedRunnerMetadata, legacyClaudeCodeMetadata, legacyCodexMetadata } from "./legacyMetadata";
+import { clampText } from "./clampText";
 
 export {
   CODING_EVENT_CONTRACT_VERSION,
@@ -56,7 +57,6 @@ export type {
   CodingRunnerMetadata
 } from "./eventSchemas";
 
-const MAX_TEXT_LENGTH = 1_000;
 // Artifact body deltas can legitimately be large (a whole inline SVG can arrive
 // in one coalesced runner chunk), so they are not held to the chat-text clamp.
 // A single WS frame is still capped to one artifact's worth as a transport
@@ -65,7 +65,7 @@ const MAX_TEXT_LENGTH = 1_000;
 // the stored snapshot stay in agreement even when the per-artifact byte cap is
 // hit; this clamp is a defensive ceiling, not the source of truth.
 const MAX_ARTIFACT_DELTA_LENGTH = 64 * 1024;
-const MAX_PLAN_STEPS = 50;
+export const MAX_PLAN_STEPS = 50;
 const MAX_DIFF_FILES = 100;
 
 interface CodingEventBaseInput {
@@ -264,7 +264,7 @@ export function codingEventFromRunnerActivity(
         ...(canonical.explanation ? { explanation: clampText(canonical.explanation) } : {}),
         plan: canonical.steps.slice(0, MAX_PLAN_STEPS).map((step) => ({
           step: clampText(step.step),
-          status: clampText(step.status)
+          status: step.status
         }))
       }));
     case "diff_updated":
@@ -432,7 +432,7 @@ function boundedCanonicalActivity(canonical: CodingCanonicalActivity): CodingCan
         ...(canonical.explanation ? { explanation: clampText(canonical.explanation) } : {}),
         steps: canonical.steps.slice(0, MAX_PLAN_STEPS).map((step) => ({
           step: clampText(step.step),
-          status: clampText(step.status)
+          status: step.status
         }))
       };
     case "diff_updated":
@@ -584,10 +584,6 @@ function boundedValue(value: unknown): unknown {
   const object = objectValue(value);
   if (object) return boundedRecord(object);
   return value;
-}
-
-function clampText(value: string, maxLength = MAX_TEXT_LENGTH): string {
-  return value.slice(0, maxLength);
 }
 
 function objectValue(value: unknown): Record<string, unknown> | undefined {

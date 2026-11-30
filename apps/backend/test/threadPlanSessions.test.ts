@@ -55,7 +55,7 @@ describe("thread plans in agent sessions", () => {
     await server.durableSessions.flush();
 
     const document = await sessionFile(serviceConfig.stateDir, sessionId);
-    expect(document).toMatchObject({ schemaVersion: 2, plan: { revision: 3, status: "paused", pauseReason: "turn_ended", executionTurnId: null } });
+    expect(document).toMatchObject({ schemaVersion: 3, plan: { revision: 3, status: "paused", pauseReason: "turn_ended", executionTurnId: null } });
     expect(document.session.plan).toBeUndefined();
     const status = await server.app.inject({ method: "GET", url: "/api/status" });
     expect(JSON.stringify(status.json())).not.toContain("completionCriteria");

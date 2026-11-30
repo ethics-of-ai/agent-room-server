@@ -3,6 +3,7 @@ import type { AgentRunnerInputPart } from "../runner/AgentRunner";
 import { runnerDescriptor } from "../runner/registry";
 import { WorkspaceExplorer, WorkspaceExplorerError } from "../workspace/WorkspaceExplorer";
 import { AgentAttachmentError, AgentAttachmentStore } from "./AgentAttachmentStore";
+import { turnChecklistReminder } from "./turnChecklistReminder";
 
 export interface AssembledAgentTurnInput {
   prompt: string;
@@ -96,11 +97,14 @@ export class AgentTurnContextAssembler {
       // The standing diagram contract is constant, so a runner whose descriptor
       // says `system` has already had it installed once by its own adapter
       // (Claude Code appends it to the cached SDK system prompt); repeating it
-      // per turn would spoil that cache. The two volatile injections below are
-      // not standing values and ride the turn prompt for every runner kind.
-      const standingInstructionsRideTheTurn =
-        runnerDescriptor(input.session.runnerKind).promptDelivery === "turn";
-      const questionChannel = runnerDescriptor(input.session.runnerKind).clarifyingQuestions;
+      // per turn would spoil that cache. Everything after the standing values
+      // rides the turn prompt for every runner kind: render feedback, the
+      // human-edit summary, plan context and child reports change between turns,
+      // and the checklist reminder is per turn on purpose (see
+      // `RunnerPromptDelivery`).
+      const descriptor = runnerDescriptor(input.session.runnerKind);
+      const standingInstructionsRideTheTurn = descriptor.promptDelivery === "turn";
+      const questionChannel = descriptor.clarifyingQuestions;
       const questionInstruction =
         this.deps.clarifyingQuestionsEnabled !== false && questionChannel.mode === "prompt_contract"
           && !(this.deps.runnerConfig && questionChannel.nativeWhen?.(this.deps.runnerConfig))
@@ -114,11 +118,10 @@ export class AgentTurnContextAssembler {
         renderFeedback?.summary,
         humanEditSummary?.summary,
         planPrompt?.context,
-        childReports?.summary
+        childReports?.summary,
+        turnChecklistReminder(descriptor, this.deps.runnerConfig)
       ].filter((value): value is string => value !== undefined);
-      const prompt = instructions.length > 0
-        ? `${instructions.join("\n\n")}\n\n${contextPrompt}`
-        : contextPrompt;
+      const prompt = [...instructions, contextPrompt].join("\n\n");
       const inputParts = await this.deps.attachments.inputPartsForTurn(input.session.id, input.context?.attachments);
       const contextAttachments = await this.deps.attachments.contextAttachmentsForTurn(
         input.session.id,

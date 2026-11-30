@@ -206,7 +206,8 @@ final class BackendRuntimeLocatorTests: XCTestCase {
 
     func testSanitizedSettingsIncludeManagedBackendSettings() throws {
         var managedSettings = ManagedBackendSettings()
-        managedSettings.setCodexGitNetworkAccess(true)
+        managedSettings.codexWorkspaceNetworkAccess = true
+        managedSettings.codexSandboxMode = ManagedBackendSettings.codexSandboxModeDangerFullAccess
 
         let data = try JSONEncoder.diagnosticsEncoder.encode(
             SanitizedSettings(settings: makeSettings(), managedSettings: managedSettings)

@@ -9,10 +9,13 @@ import type { QuestionRequestSet } from "../runner/shared/PendingQuestionRequest
 import { SketchTurnTools, type SessionSketches } from "../sketch/agent/SketchTurnTools";
 import type { ChildTurnTools } from "../children/agent/childTools";
 import { CHILD_TOOL_IDS } from "../domain/childThreads";
+import type { EventBus } from "../events/EventBus";
+import { TurnSuggestionService } from "../suggestions/TurnSuggestionService";
+import { SuggestionTurnTools } from "../suggestions/suggestionTurnTools";
 
 /**
  * The one place a session's tool families become a turn's tool set. Plan,
- * sketch and child handlers join one `prepareAgentRunnerToolSet` binding, so a runner
+ * sketch, child and suggestion handlers join one `prepareAgentRunnerToolSet` binding, so a runner
  * sees one catalog and one dispatcher, and the binding dies the moment the
  * turn settles. This is a composer, not a plugin seam: a new family is a new
  * field here.
@@ -37,17 +40,26 @@ export class SessionTurnTools {
   readonly sketches: SketchTurnTools;
   /** Questions asked by backend-owned tools; the session service answers here before the runner. */
   readonly questions: SessionQuestionChannel;
+  /** The session's next-step suggestion: held while a turn runs, published when it succeeds. */
+  readonly suggestions: TurnSuggestionService;
+  private readonly suggestionTools: SuggestionTurnTools;
   private children?: ChildTurnTools;
 
   constructor(private readonly plans: ThreadPlanTurnTools, private readonly deps: {
     sketches?: SessionSketches;
     runnerConfig?: ServiceConfig;
+    eventBus: Pick<EventBus, "publish" | "subscribe">;
     sessions: ReadonlyMap<string, AgentSession>;
     turns: ReadonlyMap<string, AgentSessionTurn>;
     /** Publish an activity on a turn, through the same path a runner's events take. */
     activity(session: AgentSession, turn: AgentSessionTurn, activity: AgentRunnerActivity): void;
   }) {
     this.sketches = new SketchTurnTools({ ...deps, sessionOfTurn: (turnId) => deps.turns.get(turnId)?.sessionId });
+    this.suggestions = new TurnSuggestionService({
+      eventBus: deps.eventBus,
+      enabled: () => deps.runnerConfig?.turnSuggestionsEnabled !== false
+    });
+    this.suggestionTools = new SuggestionTurnTools(this.suggestions, deps.runnerConfig);
     this.questions = new SessionQuestionChannel({
       enabled: () => deps.runnerConfig?.clarifyingQuestionsEnabled !== false,
       publish: (sessionId, turnId, activity) => {
@@ -105,7 +117,8 @@ export class SessionTurnTools {
     const planIds = this.plans.advertised(session.runnerKind);
     const sketchIds = this.sketches.advertised(session.runnerKind);
     const childIds = this.childIds(session);
-    const allowed = [...planIds, ...sketchIds, ...childIds];
+    const suggestionIds = this.suggestionTools.advertised(session);
+    const allowed = [...planIds, ...sketchIds, ...childIds, ...suggestionIds];
     if (session.runner?.nativeSessionId === undefined) {
       // This turn starts the thread, so its catalog is the one the thread keeps.
       session.threadAgentToolIds = allowed;
@@ -124,13 +137,15 @@ export class SessionTurnTools {
       handlers: {
         ...(planIds.length > 0 ? this.plans.handlers(session.id) : {}),
         ...(sketchIds.length > 0 ? this.sketches.handlers(session, input.turnId, ask) : {}),
-        ...(childIds.length > 0 && this.children ? this.children.handlers(session, () => this.deps.turns.get(input.turnId)?.trigger, ask) : {})
+        ...(childIds.length > 0 && this.children ? this.children.handlers(session, () => this.deps.turns.get(input.turnId)?.trigger, ask) : {}),
+        ...(suggestionIds.length > 0 ? this.suggestionTools.handlers(session.id) : {})
       },
       isLive: input.isLive
     });
     this.bindings.set(input.turnId, { prepared, sessionId: session.id });
     const instructions = [planIds.length > 0 ? this.plans.instruction : undefined, sketchIds.length > 0 ? this.sketches.instruction : undefined,
-      childIds.length > 0 ? this.children?.instruction : undefined].filter((text): text is string => text !== undefined);
+      childIds.length > 0 ? this.children?.instruction : undefined,
+      suggestionIds.length > 0 ? this.suggestionTools.instruction : undefined].filter((text): text is string => text !== undefined);
     return { ...prepared.tools, instructions: instructions.join("\n\n") };
   }
 
@@ -152,20 +167,26 @@ export class SessionTurnTools {
     this.questions.release(sessionId);
     this.sketches.forgetSession(sessionId);
     this.children?.forgetSession(sessionId);
+    this.suggestions.closeSession(sessionId);
   }
 
-  /** Release the turn's binding first, then queue the plan's turn-end transition. */
+  /**
+   * Release the turn's binding first, then publish or drop its suggestion, then
+   * queue the plan's turn-end transition.
+   */
   settle(sessionId: string, turnId: string, outcome: PlanTurnOutcome): Promise<void> {
     this.release(turnId);
+    this.suggestions.settle(sessionId, turnId, outcome);
     return this.plans.settle(sessionId, turnId, outcome);
   }
 
   /** The standing instructions and the plan context for a runner that takes them in the prompt. */
-  async promptForTurn(session: Pick<AgentSession, "id" | "runnerKind" | "parent">): Promise<{ standing?: string; context?: string }> {
+  async promptForTurn(session: Pick<AgentSession, "id" | "runnerKind" | "parent" | "runner" | "threadAgentToolIds">): Promise<{ standing?: string; context?: string }> {
     const plan = await this.plans.promptForTurn(session);
     const sketch = this.sketches.advertised(session.runnerKind).length > 0 ? this.sketches.instruction : undefined;
     const children = this.childIds(session).length > 0 ? this.children?.instruction : undefined;
-    const standing = [plan.standing, sketch, children].filter((text): text is string => text !== undefined).join("\n\n");
+    const suggestion = this.suggestionTools.advertised(session).length > 0 ? this.suggestionTools.instruction : undefined;
+    const standing = [plan.standing, sketch, children, suggestion].filter((text): text is string => text !== undefined).join("\n\n");
     return { ...(standing ? { standing } : {}), ...(plan.context ? { context: plan.context } : {}) };
   }
 }

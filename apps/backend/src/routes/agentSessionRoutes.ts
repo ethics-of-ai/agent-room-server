@@ -20,6 +20,7 @@ import { THREAD_TITLE_MAX_CHARACTERS } from "../domain/threadTitles";
 import { agentRunnerKindSchema, agentTurnContextSchema, codingAgentTurnSettingsSchema } from "../domain/schemas";
 import type { ServiceConfig } from "../domain/models";
 import { PLAN_SNAPSHOT_SCHEMA_VERSION } from "../plans/planTools";
+import { TURN_SUGGESTION_SCHEMA_VERSION } from "../suggestions/turnSuggestionModel";
 import { authorizedForRead } from "./readAuthorization";
 
 const createSessionPayloadSchema = z.object({
@@ -33,6 +34,9 @@ const createSessionPayloadSchema = z.object({
 const sessionParamsSchema = z.object({
   sessionId: z.string().trim().min(1)
 });
+
+// A suggestion id the service minted. Bounded like any opaque id from a client.
+const dismissSuggestionSchema = z.object({ suggestionId: z.string().min(1).max(128) }).strict();
 
 const permissionParamsSchema = z.object({
   sessionId: z.string().trim().min(1),
@@ -136,6 +140,41 @@ export async function registerAgentSessionRoutes(
       return reply.code(503).send({ error: "This thread's plan state is being recovered; retry shortly" });
     }
     return { schemaVersion: PLAN_SNAPSHOT_SCHEMA_VERSION, plan: read.plan };
+  });
+
+  // The thread's turn suggestion: a model-authored question, button messages,
+  // and draft, so it is a content read like the plan. Memory only: null after
+  // a backend restart, after the next turn starts, and while the setting is off.
+  app.get("/api/agent-sessions/:sessionId/suggestion", async (request, reply) => {
+    if (!authorizedForRead(request.headers.authorization, config)) {
+      return reply.code(401).send({ error: "Unauthorized" });
+    }
+    const { sessionId } = sessionParamsSchema.parse(request.params);
+    if (!agentSessions.getSession(sessionId)) return reply.code(404).send({ error: "Agent session was not found" });
+    return { schemaVersion: TURN_SUGGESTION_SCHEMA_VERSION, suggestion: agentSessions.turnTools.suggestions.read(sessionId) };
+  });
+
+  // Dismiss the suggestion through the backend so it clears in every window.
+  // An id that is no longer current is a success with nothing changed.
+  app.post("/api/agent-sessions/:sessionId/suggestion/dismiss", async (request, reply) => {
+    const { sessionId } = sessionParamsSchema.parse(request.params);
+    const parsed = dismissSuggestionSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: "Invalid suggestion dismissal payload" });
+    if (!agentSessions.getSession(sessionId)) return reply.code(404).send({ error: "Agent session was not found" });
+    agentSessions.turnTools.suggestions.dismiss(sessionId, parsed.data.suggestionId);
+    return { schemaVersion: TURN_SUGGESTION_SCHEMA_VERSION, suggestion: null };
+  });
+
+  // Each turn's last native checklist, the short horizon beside the plan. Item
+  // text is model-authored, so the read is gated like the transcript.
+  app.get("/api/agent-sessions/:sessionId/checklists", async (request, reply) => {
+    if (!authorizedForRead(request.headers.authorization, config)) {
+      return reply.code(401).send({ error: "Unauthorized" });
+    }
+    const { sessionId } = sessionParamsSchema.parse(request.params);
+    const checklists = agentSessions.listTurnChecklists(sessionId);
+    if (!checklists) return reply.code(404).send({ error: "Agent session was not found" });
+    return { checklists };
   });
 
   app.get("/api/agent-sessions/:sessionId/artifacts", async (request, reply) => {

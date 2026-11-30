@@ -71,9 +71,7 @@ extension APIClient {
         if statusCode == 401 {
             return APIClientError.unauthorized
         }
-        // Fastify's route miss carries `statusCode` and a "Route POST:…"
-        // message; the child routes' own refusals carry `error` and `code`.
-        let isRouteMiss = statusCode == 404 && decoded?.statusCode == 404 && decoded?.message?.hasPrefix("Route ") == true
+        let isRouteMiss = statusCode == 404 && decoded?.isRouteMiss == true
         return ChildThreadEndpointError(
             statusCode: statusCode,
             code: isRouteMiss ? nil : decoded?.code,

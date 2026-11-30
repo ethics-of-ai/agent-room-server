@@ -8,6 +8,7 @@ import type { ClaudeCodeQuery, ClaudeCodeQueryFunction } from "../src/runner/cla
 import type { ServiceConfig } from "../src/domain/models";
 import type { AgentRunnerEvent } from "../src/runner/AgentRunner";
 import { AgentRunnerInputError } from "../src/runner/AgentRunner";
+import { loadMcpServer } from "./support/claudeMcpServer";
 
 const config = async (overrides: Partial<ServiceConfig> = {}): Promise<ServiceConfig> => {
   const root = await mkdtemp(join(tmpdir(), "agentroom-claude-runner-"));
@@ -95,6 +96,14 @@ function fakeQueryHarness(
   return { loadQuery: async () => queryFunction, queries };
 }
 
+function taskUse(id: string, name: string, input: Record<string, unknown>) {
+  return { type: "assistant", message: { role: "assistant", content: [{ type: "tool_use", id, name, input }] } };
+}
+
+function taskResult(id: string, result: Record<string, unknown>) {
+  return { type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: id }] }, tool_use_result: result };
+}
+
 function scriptedTurn(message: Record<string, unknown>, query: FakeClaudeQuery): void {
   const sessionId = "claude-session-1";
   query.output.push({
@@ -173,7 +182,7 @@ describe("ClaudeCodeRunner", () => {
     try {
       const serviceConfig = await config();
       const harness = fakeQueryHarness(scriptedTurn);
-      const runner = new ClaudeCodeRunner(serviceConfig, { loadQuery: harness.loadQuery });
+      const runner = new ClaudeCodeRunner(serviceConfig, { loadMcpServer, loadQuery: harness.loadQuery });
       const events: AgentRunnerEvent[] = [];
 
       for await (const event of runner.run({
@@ -287,7 +296,7 @@ describe("ClaudeCodeRunner", () => {
       claudeCodeReasoningEffort: "high"
     });
     const harness = fakeQueryHarness(scriptedTurn);
-    const runner = new ClaudeCodeRunner(serviceConfig, { loadQuery: harness.loadQuery });
+    const runner = new ClaudeCodeRunner(serviceConfig, { loadMcpServer, loadQuery: harness.loadQuery });
 
     const collect = async (runId: string, settings?: { model?: string; reasoningEffort?: "medium" }) => {
       const events: AgentRunnerEvent[] = [];
@@ -321,7 +330,7 @@ describe("ClaudeCodeRunner", () => {
   it("rejects an unsupported open effort before acquiring a Claude session", async () => {
     const serviceConfig = await config();
     const harness = fakeQueryHarness(scriptedTurn);
-    const runner = new ClaudeCodeRunner(serviceConfig, { loadQuery: harness.loadQuery });
+    const runner = new ClaudeCodeRunner(serviceConfig, { loadMcpServer, loadQuery: harness.loadQuery });
     const events: AgentRunnerEvent[] = [];
 
     for await (const event of runner.run({
@@ -346,7 +355,7 @@ describe("ClaudeCodeRunner", () => {
   it("interrupts the active turn on cancel and keeps the session for steering", async () => {
     const serviceConfig = await config();
     const harness = fakeQueryHarness();
-    const runner = new ClaudeCodeRunner(serviceConfig, { loadQuery: harness.loadQuery });
+    const runner = new ClaudeCodeRunner(serviceConfig, { loadMcpServer, loadQuery: harness.loadQuery });
     const events: AgentRunnerEvent[] = [];
 
     const run = (async () => {
@@ -380,7 +389,7 @@ describe("ClaudeCodeRunner", () => {
     const harness = fakeQueryHarness((message, query) => {
       query.output.close();
     });
-    const runner = new ClaudeCodeRunner(serviceConfig, { loadQuery: harness.loadQuery });
+    const runner = new ClaudeCodeRunner(serviceConfig, { loadMcpServer, loadQuery: harness.loadQuery });
     const events: AgentRunnerEvent[] = [];
 
     for await (const event of runner.run({
@@ -403,7 +412,7 @@ describe("ClaudeCodeRunner", () => {
   it("routes a stale result from an interrupted turn away from the steering follow-up", async () => {
     const serviceConfig = await config();
     const harness = fakeQueryHarness();
-    const runner = new ClaudeCodeRunner(serviceConfig, { loadQuery: harness.loadQuery });
+    const runner = new ClaudeCodeRunner(serviceConfig, { loadMcpServer, loadQuery: harness.loadQuery });
 
     const collect = (runId: string) => (async () => {
       const events: AgentRunnerEvent[] = [];
@@ -427,13 +436,15 @@ describe("ClaudeCodeRunner", () => {
     const second = collect("turn-stale-2");
     await waitFor(() => (harness.queries[0]?.receivedUserMessages.length ?? 0) === 2);
     // The interrupted first turn's trailing result arrives only now, after the
-    // follow-up registered as the active turn. It must not close the new turn.
+    // follow-up registered as the active turn, between its task call and result.
+    harness.queries[0].output.push(taskUse("new-call", "TaskCreate", { subject: "New task" }));
     harness.queries[0].output.push({
       type: "result",
       subtype: "error_during_execution",
       is_error: true,
       session_id: "claude-session-stale"
     });
+    harness.queries[0].output.push(taskResult("new-call", { task: { id: "2" } }));
     harness.queries[0].output.push({
       type: "result",
       subtype: "success",
@@ -443,6 +454,9 @@ describe("ClaudeCodeRunner", () => {
     });
     const secondEvents = await second;
     expect(secondEvents.at(-1)).toEqual({ type: "run_succeeded", message: "Steered." });
+    expect(secondEvents).toContainEqual(expect.objectContaining({
+      activity: expect.objectContaining({ canonical: { kind: "plan_updated", steps: [{ step: "New task", status: "pending" }] } })
+    }));
 
     await runner.dispose();
   });
@@ -459,6 +473,13 @@ describe("ClaudeCodeRunner", () => {
         permissionMode: "bypassPermissions",
         uuid: "uuid-init"
       });
+      if (query.options.resume) {
+        query.output.push(taskUse("update", "TaskUpdate", { taskId: "1", status: "completed" }));
+        query.output.push(taskResult("update", { success: true }));
+      } else {
+        query.output.push(taskUse("create", "TaskCreate", { subject: "Survive reap" }));
+        query.output.push(taskResult("create", { task: { id: "1" } }));
+      }
       query.output.push({
         type: "result",
         subtype: "success",
@@ -470,7 +491,7 @@ describe("ClaudeCodeRunner", () => {
       // The SDK iterable ending emulates the claude child process dying.
       query.output.close();
     });
-    const runner = new ClaudeCodeRunner(serviceConfig, { loadQuery: harness.loadQuery });
+    const runner = new ClaudeCodeRunner(serviceConfig, { loadMcpServer, loadQuery: harness.loadQuery });
 
     const collect = async (runId: string) => {
       const events: AgentRunnerEvent[] = [];
@@ -497,6 +518,9 @@ describe("ClaudeCodeRunner", () => {
     expect(harness.queries).toHaveLength(2);
     expect(harness.queries[0].options.resume).toBeUndefined();
     expect(harness.queries[1].options.resume).toBe("claude-session-resume");
+    expect(second).toContainEqual(expect.objectContaining({
+      activity: expect.objectContaining({ canonical: { kind: "plan_updated", steps: [{ step: "Survive reap", status: "completed" }] } })
+    }));
     // Resume rebuilds the same settings posture as a fresh session; it must
     // not relax (or widen) the workspace-settings gating.
     expect(harness.queries[1].options.settingSources).toEqual(harness.queries[0].options.settingSources);
@@ -519,7 +543,7 @@ describe("ClaudeCodeRunner", () => {
         result: "Done."
       });
     });
-    const runner = new ClaudeCodeRunner(serviceConfig, { loadQuery: harness.loadQuery });
+    const runner = new ClaudeCodeRunner(serviceConfig, { loadMcpServer, loadQuery: harness.loadQuery });
     runner.rememberResumableId({
       sessionId: "agentroom-session-seeded",
       nativeSessionId: "claude-session-from-disk",
@@ -545,7 +569,7 @@ describe("ClaudeCodeRunner", () => {
   it("idle-reaps a quiet SDK session and resumes it on the next turn", async () => {
     const serviceConfig = await config();
     const harness = fakeQueryHarness(scriptedTurn);
-    const runner = new ClaudeCodeRunner(serviceConfig, {
+    const runner = new ClaudeCodeRunner(serviceConfig, { loadMcpServer,
       loadQuery: harness.loadQuery,
       idleSessionTimeoutMs: 100
     });
@@ -581,7 +605,7 @@ describe("ClaudeCodeRunner", () => {
   it("destroys the persistent SDK session when the AgentRoom session is closed", async () => {
     const serviceConfig = await config();
     const harness = fakeQueryHarness(scriptedTurn);
-    const runner = new ClaudeCodeRunner(serviceConfig, { loadQuery: harness.loadQuery });
+    const runner = new ClaudeCodeRunner(serviceConfig, { loadMcpServer, loadQuery: harness.loadQuery });
 
     for await (const event of runner.run({
       runId: "turn-close-1",
@@ -621,7 +645,7 @@ describe("ClaudeCodeRunner", () => {
   it("caches capability discovery instead of spawning an SDK session per request", async () => {
     const serviceConfig = await config();
     const harness = fakeQueryHarness();
-    const runner = new ClaudeCodeRunner(serviceConfig, { loadQuery: harness.loadQuery });
+    const runner = new ClaudeCodeRunner(serviceConfig, { loadMcpServer, loadQuery: harness.loadQuery });
 
     const first = await runner.getCapabilities();
     const second = await runner.getCapabilities();
@@ -670,7 +694,7 @@ describe("ClaudeCodeRunner", () => {
         result: "Done."
       });
     });
-    const runner = new ClaudeCodeRunner(serviceConfig, { loadQuery: harness.loadQuery });
+    const runner = new ClaudeCodeRunner(serviceConfig, { loadMcpServer, loadQuery: harness.loadQuery });
     const events: AgentRunnerEvent[] = [];
 
     for await (const event of runner.run({
@@ -689,9 +713,29 @@ describe("ClaudeCodeRunner", () => {
     await runner.dispose();
   });
 
+  it("streams the agent's checklist tool calls as the turn checklist, with no catalog bound", async () => {
+    const serviceConfig = await config();
+    const harness = fakeQueryHarness((message, query) => {
+      const base = { session_id: "claude-session-tasks", parent_tool_use_id: null };
+      query.output.push({ ...base, type: "assistant", message: { role: "assistant", content: [{ type: "tool_use", id: "tool-list", name: "mcp__agentroom__update_checklist", input: { steps: [{ step: "Write tests", status: "pending" }] } }] } });
+      query.output.push({ ...base, type: "result", subtype: "success", is_error: false, result: "Done." });
+    });
+    const runner = new ClaudeCodeRunner(serviceConfig, { loadMcpServer, loadQuery: harness.loadQuery });
+    const events: AgentRunnerEvent[] = [];
+    for await (const event of runner.run({ runId: "turn-tasks", sessionId: "agentroom-session-tasks", workspacePath: serviceConfig.workspaceRoot, prompt: "plan it" })) {
+      events.push(event);
+    }
+
+    const checklist = events.find((event) => event.type === "agent_activity" && event.activity.canonical?.kind === "plan_updated");
+    expect(checklist).toMatchObject({ activity: { canonical: { steps: [{ step: "Write tests", status: "pending" }] } } });
+    expect(harness.queries[0]?.options.allowedTools).toEqual(["mcp__agentroom__update_checklist"]);
+    expect(harness.queries[0]?.options.mcpServers).toHaveProperty("agentroom");
+    await runner.dispose();
+  });
+
   it("accepts image input parts that carry a content type", async () => {
     const serviceConfig = await config();
-    const runner = new ClaudeCodeRunner(serviceConfig, { loadQuery: fakeQueryHarness().loadQuery });
+    const runner = new ClaudeCodeRunner(serviceConfig, { loadMcpServer, loadQuery: fakeQueryHarness().loadQuery });
 
     expect(() => runner.validateInputParts([])).not.toThrow();
     expect(() =>
@@ -708,7 +752,7 @@ describe("ClaudeCodeRunner", () => {
     await writeFile(imagePath, imageBytes);
 
     const harness = fakeQueryHarness(scriptedTurn);
-    const runner = new ClaudeCodeRunner(serviceConfig, { loadQuery: harness.loadQuery });
+    const runner = new ClaudeCodeRunner(serviceConfig, { loadMcpServer, loadQuery: harness.loadQuery });
     const events: AgentRunnerEvent[] = [];
 
     for await (const event of runner.run({
@@ -744,7 +788,7 @@ describe("ClaudeCodeRunner", () => {
         return respond();
       };
     });
-    const runner = new ClaudeCodeRunner(serviceConfig, { loadQuery: harness.loadQuery });
+    const runner = new ClaudeCodeRunner(serviceConfig, { loadMcpServer, loadQuery: harness.loadQuery });
     const events: AgentRunnerEvent[] = [];
 
     const run = (async () => {
@@ -820,7 +864,7 @@ describe("ClaudeCodeRunner", () => {
   it("asks nothing of an SDK that does not offer the control request", async () => {
     const serviceConfig = await config();
     const harness = fakeQueryHarness(scriptedTurn);
-    const runner = new ClaudeCodeRunner(serviceConfig, { loadQuery: harness.loadQuery });
+    const runner = new ClaudeCodeRunner(serviceConfig, { loadMcpServer, loadQuery: harness.loadQuery });
     const events: AgentRunnerEvent[] = [];
 
     for await (const event of runner.run({

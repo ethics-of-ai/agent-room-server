@@ -196,7 +196,7 @@ function documentFor(
   plan: Pick<DurableAgentSessionDocument, "plan" | "planMutationReceipts">
 ): DurableAgentSessionDocument {
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     session: {
       id: sessionId, workspaceId: "workspace-1", workspacePath: "/tmp/workspace", runnerKind: "retired_runner",
       runner: { nativeSessionId: "native-1" }, status: "idle", turnCount: 0, lastMessage,

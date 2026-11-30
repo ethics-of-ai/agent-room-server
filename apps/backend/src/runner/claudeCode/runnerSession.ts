@@ -1,7 +1,8 @@
 import type { AgentRunnerEvent } from "../AgentRunner";
-import type { AsyncEventQueue } from "../shared/AsyncEventQueue";
+import { AsyncEventQueue } from "../shared/AsyncEventQueue";
 import type { ClaudeSessionTools } from "./agentTools";
 import type { ClaudeCodeBackgroundTasks } from "./backgroundTasks";
+import type { ClaudeCodeChecklist } from "./checklist";
 import type { ClaudeCodeToolUseDisplay } from "./messageMapper";
 import type { ClaudeCodeToolApps } from "./toolApps";
 import type { ClaudeCodeQuery } from "./sdk";
@@ -25,8 +26,10 @@ export interface ClaudeCodeRunnerSession {
   model?: string;
   effort?: string;
   toolUses: Map<string, ClaudeCodeToolUseDisplay>;
-  /** AgentRoom tools attached at spawn; absent when the child was spawned without any. */
-  tools?: ClaudeSessionTools;
+  /** The main agent's turn checklist, read off its checklist tool calls. */
+  checklist: ClaudeCodeChecklist;
+  /** The AgentRoom MCP server attached at spawn: the checklist tool and the turn's catalog. */
+  tools: ClaudeSessionTools;
   /** Reads MCP tool views; absent when artifacts are disabled. */
   toolApps?: ClaudeCodeToolApps;
   activeTurn?: ClaudeCodeActiveTurn;
@@ -44,4 +47,29 @@ export interface ClaudeCodeRunnerSession {
    * events are dropped until its result, and no second turn opens for it.
    */
   refusedAgentTurn?: boolean;
+}
+
+export function newActiveTurn(runId: string): ClaudeCodeActiveTurn {
+  return { runId, queue: new AsyncEventQueue<AgentRunnerEvent>(), completedByProtocol: false };
+}
+
+export function pushTurnStarted(session: ClaudeCodeRunnerSession, turn: ClaudeCodeActiveTurn): void {
+  const nativeSessionId = session.sdkSessionId;
+  turn.queue.push({
+    type: "agent_activity",
+    activity: {
+      kind: "claude_code_turn_started",
+      title: "Turn started",
+      content: nativeSessionId ? { session_id: nativeSessionId } : {},
+      canonical: { kind: "turn_started" },
+      runner: nativeSessionId ? { nativeSessionId } : {}
+    }
+  });
+}
+
+/** Ends `turn` on its session, unless a later turn has already taken its place. */
+export function clearActiveTurn(session: ClaudeCodeRunnerSession, turn: ClaudeCodeActiveTurn): void {
+  if (session.activeTurn !== turn) return;
+  session.checklist.turnEnded();
+  session.activeTurn = undefined;
 }

@@ -234,7 +234,11 @@ describe("CodexAppServerRunner clarifying questions", () => {
 
   it("pins request_user_input off and answers nothing if Codex still raises it while disabled", async () => {
     const fake = await writeAskingFakeServer("ask");
-    const serviceConfig = await config({ codexArgs: [fake.path], clarifyingQuestionsEnabled: false });
+    const serviceConfig = await config({
+      codexArgs: [fake.path],
+      clarifyingQuestionsEnabled: false,
+      codexSandboxMode: "workspace-write"
+    });
     const runner = new CodexAppServerRunner(serviceConfig);
     const events: AgentRunnerEvent[] = [];
     for await (const _event of runner.run({
@@ -247,7 +251,10 @@ describe("CodexAppServerRunner clarifying questions", () => {
     }
     const log = (await readFile(fake.log, "utf8")).trim().split("\n").map((line) => JSON.parse(line));
     const threadStart = log.find((entry) => entry.method === "thread/start");
-    expect(threadStart.params.config.tools).toEqual({ experimental_request_user_input: { enabled: false } });
+    expect(threadStart.params.config.tools).toEqual({
+      experimental_request_user_input: { enabled: false },
+      update_plan: { enabled: true }
+    });
     expect(threadStart.params.config.features).toEqual({ default_mode_request_user_input: false });
     expect(threadStart.params.config.sandbox_workspace_write).toEqual({ network_access: false });
     expect(log.find((entry) => entry.id === 100 && "result" in entry).result).toEqual({ answers: {} });

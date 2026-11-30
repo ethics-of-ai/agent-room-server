@@ -4,7 +4,7 @@ struct RunnerSettingsPane: View {
     @Environment(BackendSupervisor.self) private var supervisor
     @State private var runnerKind = ManagedBackendSettings.defaultRunnerKind
     @State private var codexReasoningEffort = ""
-    @State private var codexWorkspaceNetworkAccessEnabled = false
+    @State private var codexSandboxEnabled = false
 
     var body: some View {
         Form {
@@ -60,18 +60,14 @@ struct RunnerSettingsPane: View {
                 SettingsCaption(text: "Lives in the shared backend settings file, so paired clients can read and change it. Applies on the next backend launch.", systemImage: "gauge.with.dots.needle.33percent")
             }
 
-            Section("Git Network Access") {
-                Toggle("Allow fetch, pull, and push", isOn: $codexWorkspaceNetworkAccessEnabled)
-                    .disabled(isGitNetworkAccessLocked)
-                    .onChange(of: codexWorkspaceNetworkAccessEnabled) { _, newValue in
-                        guard newValue != supervisor.displayedCodexWorkspaceNetworkAccess else { return }
-                        supervisor.updateCodexWorkspaceNetworkAccess(newValue)
+            Section("Codex Access") {
+                Toggle("Sandbox Codex turns", isOn: $codexSandboxEnabled)
+                    .disabled(supervisor.isSettingEnvironmentLocked(.codexSandboxMode))
+                    .onChange(of: codexSandboxEnabled) { _, newValue in
+                        guard newValue != supervisor.displayedCodexSandboxEnabled else { return }
+                        supervisor.updateCodexSandboxEnabled(newValue)
                     }
-                SettingsCaption(text: "Applies to future backend launches. Enable only for trusted workspaces when Codex needs to write Git metadata and reach remotes through your local SSH agent or Git credential helper.", systemImage: "network")
-                // One control, two settings: Codex cannot write .git metadata
-                // under workspace-write, so the sandbox mode travels with the
-                // network toggle and either key being locked freezes the pair.
-                ManagedSettingFootnote(key: .codexWorkspaceNetworkAccess)
+                SettingsCaption(text: "Off, Codex has full access to this Mac and the network, like Claude Code. On, it can write only inside the workspace and cannot commit, and it has no network unless the settings file turns Codex network access on. Applies to future backend launches.", systemImage: "lock.shield")
                 ManagedSettingFootnote(key: .codexSandboxMode)
             }
 
@@ -92,16 +88,10 @@ struct RunnerSettingsPane: View {
         }
     }
 
-    /// Locks the paired settings when the environment controls either value.
-    private var isGitNetworkAccessLocked: Bool {
-        supervisor.isSettingEnvironmentLocked(.codexWorkspaceNetworkAccess)
-            || supervisor.isSettingEnvironmentLocked(.codexSandboxMode)
-    }
-
     /// Reloads changes made in Advanced, by a paired client, or by reset.
     private func loadManagedSettings() {
         runnerKind = supervisor.displayedRunnerKind
         codexReasoningEffort = supervisor.displayedCodexReasoningEffort ?? ""
-        codexWorkspaceNetworkAccessEnabled = supervisor.displayedCodexWorkspaceNetworkAccess
+        codexSandboxEnabled = supervisor.displayedCodexSandboxEnabled
     }
 }

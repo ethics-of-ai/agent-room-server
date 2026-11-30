@@ -246,7 +246,8 @@ describe("CodexAppServerRunner JSON-RPC protocol mode", () => {
     const fakeServer = await writeThreadStartLoggingCodexAppServer();
     const serviceConfig = await config({
       codexArgs: [fakeServer.path, fakeServer.logPath],
-      codexRunnerProtocol: "jsonrpc"
+      codexRunnerProtocol: "jsonrpc",
+      codexSandboxMode: "workspace-write"
     } as Partial<ServiceConfig>);
     const runner = new CodexAppServerRunner(serviceConfig);
     const events: AgentRunnerEvent[] = [];
@@ -276,12 +277,11 @@ describe("CodexAppServerRunner JSON-RPC protocol mode", () => {
     await runner.dispose();
   });
 
-  it("sends no sandbox_workspace_write config outside the workspace-write sandbox mode", async () => {
+  it("starts a full-access thread with no sandbox_workspace_write config when no sandbox mode is configured", async () => {
     const fakeServer = await writeThreadStartLoggingCodexAppServer();
     const serviceConfig = await config({
       codexArgs: [fakeServer.path, fakeServer.logPath],
-      codexRunnerProtocol: "jsonrpc",
-      codexSandboxMode: "danger-full-access"
+      codexRunnerProtocol: "jsonrpc"
     } as Partial<ServiceConfig>);
     const runner = new CodexAppServerRunner(serviceConfig);
     const events: AgentRunnerEvent[] = [];

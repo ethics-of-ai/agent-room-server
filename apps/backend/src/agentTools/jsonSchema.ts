@@ -86,6 +86,8 @@ export function advertisedJsonSchema(schema: z.ZodTypeAny): Record<string, unkno
         if (check.kind === "min") json.minLength = check.value;
         else if (check.kind === "max") json.maxLength = check.value;
         else if (check.kind === "regex") json.pattern = check.regex.source;
+        // Trimming has no JSON Schema form. The bounds after it describe the trimmed text.
+        else if (check.kind === "trim") continue;
         else throw new Error(`Unsupported string check "${check.kind}" in an advertised tool schema`);
       }
       return described(json);

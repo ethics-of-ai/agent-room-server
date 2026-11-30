@@ -5,11 +5,12 @@ import FoundationNetworking
 
 extension APIClient {
     /// Same URL, bearer and JSON conventions as the generic request path, for
-    /// the routes whose refusals carry a `code` the generic path would fold
-    /// into a plain message: the sketch and child-thread routes. It lives here
-    /// because `APIClient.swift` sits at its recorded size ceiling. `refusal`
-    /// turns a non-2xx status and its body, when that decodes, into the error
-    /// thrown.
+    /// the routes whose refusals the generic path would fold into a plain
+    /// message: the sketch and child-thread routes, whose refusals carry a
+    /// `code`, and the plan and checklist reads, which tell a route miss from
+    /// the route's own `404`. It lives here because `APIClient.swift` sits at
+    /// its recorded size ceiling. `refusal` turns a non-2xx status and its
+    /// body, when that decodes, into the error thrown.
     func codedRefusalRequest<T: Decodable>(
         _ pathSegments: [String],
         method: String = "GET",

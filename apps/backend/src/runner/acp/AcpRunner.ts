@@ -18,10 +18,8 @@ import {
 import { AsyncEventQueue } from "../shared/AsyncEventQueue";
 import { waitUntil } from "../shared/asyncUtils";
 import { commandAudit } from "../shared/commandAudit";
-import {
-  PendingPermissionRequests,
-  type PermissionAnswerResult
-} from "../shared/PendingPermissionRequests";
+import { PendingPermissionRequests, type PermissionAnswerResult } from "../shared/PendingPermissionRequests";
+import { CHECKLIST_UPDATED_TITLE, checklistSteps } from "../shared/checklistSteps";
 import { PersistentRunnerSessionHost } from "../shared/PersistentRunnerSessionHost";
 import { admitExecutable, buildAcpChildEnv } from "./admission";
 import { acpPermissionPolicy, type AcpAdapterConfig, type AcpPermissionPolicy } from "./config";
@@ -891,11 +889,9 @@ export class AcpRunner implements AgentRunner {
         return update.rawOutput === undefined ? [completedEvent] : [outputEvent, completedEvent];
       }
       case "plan": {
-        const steps = (update.entries ?? [])
-          .map((entry) => ({ step: entry.content ?? "", status: entry.status ?? "pending" }))
-          .filter((entry) => entry.step.length > 0);
-        return steps.length > 0
-          ? [this.activity(session, "acp_plan", "Plan", { kind: "plan_updated", steps })]
+        const steps = checklistSteps("acp", update.entries ?? [], ["content"]);
+        return steps.length > 0 || update.entries?.length === 0
+          ? [this.activity(session, "acp_plan", CHECKLIST_UPDATED_TITLE, { kind: "plan_updated", steps })]
           : [];
       }
       case "usage_update":

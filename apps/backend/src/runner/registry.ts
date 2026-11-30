@@ -5,6 +5,7 @@ import type { ManagedSettingDefinition } from "../domain/managedSettings";
 import {
   defaultClaudeCodeLoadWorkspaceSkills,
   defaultClaudeCodePermissionMode,
+  defaultCodexSandboxMode,
   defaultCursorAutoReview,
   defaultCursorLoadWorkspaceSettings,
   defaultCursorSandbox
@@ -23,9 +24,11 @@ import {
 } from "../domain/settingValueSchemas";
 import type { RunnerRestoreStrategy } from "./shared/PersistentRunnerSessionHost";
 import { rebuildRunnerSettingScopes, runnerSettingKey } from "./settingScopes";
-import { loadsWorkspaceSettings } from "./claudeCode/settings";
+import { claudeCodeChecklistToolName, loadsWorkspaceSettings } from "./claudeCode/settings";
+import { codexChecklistToolName, codexUsesJsonRpc } from "./codex/settings";
 import { loadsCursorWorkspaceSettings } from "./cursor/settings";
 import { DEEPSEEK_QUESTION_PROMPT_INSTRUCTION } from "./deepseek/promptQuestions";
+import { deepseekChecklistToolName } from "./deepseek/settings";
 
 /**
  * Central declaration for runner-specific behavior.
@@ -57,15 +60,12 @@ import { DEEPSEEK_QUESTION_PROMPT_INSTRUCTION } from "./deepseek/promptQuestions
  * the life of a session, so a runner able to install it once should.
  *
  * - `turn` — `AgentTurnContextAssembler` composes it into every turn prompt.
- * - `system` — the adapter installs it on the runner's own system prompt, so the
- *   assembler must not repeat it per turn. Claude Code caches that prompt;
- *   repeating a constant per turn would both spoil the cache and pay for the
- *   same tokens on every turn.
+ * - `system` — the adapter installs it once in the runner's system prompt.
+ *   Claude Code caches these standing instructions for the session.
  *
- * This governs standing instructions only. The volatile per-turn injections (the
- * diagram human-edit summary and the diagram render feedback) ride the turn
- * prompt for **every** runner regardless, because a value that changes between
- * turns cannot live in a cached system prompt.
+ * Per-turn context rides every turn prompt. So does the constant checklist reminder,
+ * about 80 words per Claude Code turn. RUNNERS.md, "Current runner policies", records
+ * why it stays out of the system prompt.
  */
 export type RunnerPromptDelivery = "turn" | "system";
 
@@ -164,6 +164,8 @@ export interface RunnerDescriptor {
   /** Presentation only — never a behavioral input. */
   readonly displayName: string;
   readonly promptDelivery: RunnerPromptDelivery;
+  /** The native checklist tool the per-turn reminder names; undefined keeps the reminder generic. */
+  readonly checklistToolName?: (config: ServiceConfig) => string | undefined;
   readonly turnDiffSource: RunnerTurnDiffSource;
   readonly clarifyingQuestions: RunnerClarifyingQuestions;
   readonly workspaceSkills: RunnerWorkspaceSkills;
@@ -276,6 +278,7 @@ const builtInRunnerDescriptors: Record<RegisteredRunnerKind, RunnerDescriptor> =
     // Codex has no stable system-prompt surface AgentRoom can install into, so
     // the standing contract is composed into each turn.
     promptDelivery: "turn",
+    checklistToolName: codexChecklistToolName,
     // `turn/diff/updated` arrives on the runner's own stream.
     turnDiffSource: "runner",
     clarifyingQuestions: { mode: "native" },
@@ -283,7 +286,7 @@ const builtInRunnerDescriptors: Record<RegisteredRunnerKind, RunnerDescriptor> =
     // workspace is the trust decision (docs/safety/TRUST_AND_SAFETY.md).
     workspaceSkills: { mode: "native" },
     // Questions stay native (`request_user_input`); exec mode has no tool channel.
-    agentTools: { mode: "dynamic_tools", capabilities: ["plans", "sketches", "children"], availableWhen: (config) => (config.codexRunnerProtocol ?? "jsonrpc") === "jsonrpc" },
+    agentTools: { mode: "dynamic_tools", capabilities: ["plans", "sketches", "children", "suggestions"], availableWhen: codexUsesJsonRpc },
     workspaceWritePosture: (config) => config.codexSandboxMode === "read-only" ? "read_only" : "writable",
     skillSourceDirs: [".codex/skills", ".agents/skills"],
     skillInvocationPrefix: "$",
@@ -292,10 +295,9 @@ const builtInRunnerDescriptors: Record<RegisteredRunnerKind, RunnerDescriptor> =
       { field: "model", schema: codingAgentModelIdSchema.optional(), tier: 1, env: "CODEX_MODEL", valueKind: "string" },
       { field: "reasoningEffort", schema: codingAgentReasoningEffortSchema.optional(), tier: 1, env: "CODEX_REASONING_EFFORT", valueKind: "string" },
       { field: "serviceTier", schema: codingAgentServiceTierIdSchema.optional(), tier: 1, env: "CODEX_SERVICE_TIER", valueKind: "string" },
-      // Codex's trust posture, and deliberately not reconciled with Claude
-      // Code's below into one permission enum: an approval policy and a
-      // permission mode are different questions with different answers.
-      // See docs/safety/TRUST_AND_SAFETY.md.
+      // Codex's trust posture, deliberately not reconciled with Claude Code's
+      // below into one permission enum: an approval policy and a permission mode
+      // are different questions. See docs/safety/TRUST_AND_SAFETY.md.
       {
         field: "approvalPolicy",
         schema: codexApprovalPolicySchema.optional(),
@@ -310,7 +312,7 @@ const builtInRunnerDescriptors: Record<RegisteredRunnerKind, RunnerDescriptor> =
         tier: 2,
         env: "CODEX_SANDBOX_MODE",
         valueKind: "string",
-        defaultValue: "workspace-write"
+        defaultValue: defaultCodexSandboxMode
       },
       {
         field: "workspaceNetworkAccess",
@@ -331,6 +333,7 @@ const builtInRunnerDescriptors: Record<RegisteredRunnerKind, RunnerDescriptor> =
     // standing contract there once (runner/claudeCode/settings.ts) instead of
     // paying for it on every turn.
     promptDelivery: "system",
+    checklistToolName: claudeCodeChecklistToolName,
     // The SDK stream has no `turn/diff/updated` analog.
     turnDiffSource: "settle_time_git",
     clarifyingQuestions: { mode: "native" },
@@ -342,7 +345,7 @@ const builtInRunnerDescriptors: Record<RegisteredRunnerKind, RunnerDescriptor> =
       gate: (config) => loadsWorkspaceSettings(config)
     },
     // Questions stay on the native `AskUserQuestion` callback.
-    agentTools: { mode: "sdk_mcp", capabilities: ["plans", "sketches", "children"] },
+    agentTools: { mode: "sdk_mcp", capabilities: ["plans", "sketches", "children", "suggestions"] },
     workspaceWritePosture: () => "writable", // AgentRoom offers no read-only permission mode.
     skillSourceDirs: [".claude/skills"],
     skillInvocationPrefix: "/",
@@ -401,6 +404,7 @@ const builtInRunnerDescriptors: Record<RegisteredRunnerKind, RunnerDescriptor> =
     // persona belongs to the composition its own cordis.yml selects — so the
     // standing contract rides each turn prompt, as it does for Codex.
     promptDelivery: "turn",
+    checklistToolName: deepseekChecklistToolName,
     // The session log has no diff event, so AgentTurnGitDiffTracker derives the
     // turn's diff from the workspace's Git status at settlement.
     turnDiffSource: "settle_time_git",
@@ -418,7 +422,7 @@ const builtInRunnerDescriptors: Record<RegisteredRunnerKind, RunnerDescriptor> =
     // until that is verified against a real runtime: advertising invocations a
     // session would ignore is the failure the skills read exists to avoid.
     workspaceSkills: { mode: "none" },
-    agentTools: { mode: "cordis_pipe", capabilities: ["questions", "plans", "sketches", "children"] },
+    agentTools: { mode: "cordis_pipe", capabilities: ["questions", "plans", "sketches", "children", "suggestions"] },
     // Managed graphs pin `sandbox-policy` to `workspace-write`; a custom graph
     // is `bypassPermissions`-class and can already write sketches itself.
     workspaceWritePosture: () => "writable",
@@ -498,7 +502,7 @@ const builtInRunnerDescriptors: Record<RegisteredRunnerKind, RunnerDescriptor> =
     // precedence.
     // The one custom-tools transport: the host relays every advertised
     // AgentRoom tool through its single `tools/invoke` request.
-    agentTools: { mode: "custom_tools", capabilities: ["questions", "plans", "sketches", "children"] },
+    agentTools: { mode: "custom_tools", capabilities: ["questions", "plans", "sketches", "children", "suggestions"] },
     workspaceWritePosture: () => "writable", // The sandbox bounds where writes land, not whether.
     skillSourceDirs: [".cursor/skills", ".agents/skills", ".claude/skills", ".codex/skills"],
     skillInvocationPrefix: "/",

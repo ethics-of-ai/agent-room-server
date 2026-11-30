@@ -1,4 +1,5 @@
 import type { AgentSession, AgentSessionTurn } from "../domain/models";
+import { boundedTurnChecklist } from "../domain/turnChecklist";
 import type { EventBus } from "../events/EventBus";
 import { logger } from "../logging/logger";
 import {
@@ -175,6 +176,12 @@ export class AgentTurnEventApplier {
         session.runner = runnerMetadata;
         // Legacy per-runner session blocks, projected from the canonical one.
         Object.assign(session, legacySessionMetadata(session.runnerKind, runnerMetadata));
+        this.deps.sessionChanged?.(session.id);
+      }
+      // The turn keeps its runner's latest checklist, replaced whole, and the
+      // durable record follows through the same coalesced writer.
+      if (event.activity.canonical?.kind === "plan_updated") {
+        turn.checklist = boundedTurnChecklist(event.activity.canonical, new Date().toISOString());
         this.deps.sessionChanged?.(session.id);
       }
       // The reconnect snapshot changes synchronously with the live event: a

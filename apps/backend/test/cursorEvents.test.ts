@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { boundedTurnChecklist } from "../src/domain/turnChecklist";
+import { boundedRunnerActivity } from "../src/protocol/coding/events";
 import type { AgentRunnerEvent, RunnerMetadata } from "../src/runner/AgentRunner";
 import {
   createCursorTurnState,
@@ -72,6 +74,67 @@ describe("Cursor message mapper", () => {
     const plan = events[1];
     if (plan.type !== "agent_activity" || plan.activity.canonical?.kind !== "plan_updated") throw new Error("no plan");
     expect(plan.activity.canonical.steps).toEqual([{ step: "Ship it", status: "in_progress" }]);
+  });
+
+  it("reports every valid todo in activity even when the checklist is truncated", () => {
+    const todos = Array.from({ length: 70 }, (_, index) => `Step ${index}`);
+    const events = mapCursorMessage({
+      type: "tool_call", name: "updateTodos", status: "running", args: { todos: ["", ...todos, {}] }
+    }, ctx());
+    const plan = events[1];
+    if (plan.type !== "agent_activity" || plan.activity.canonical?.kind !== "plan_updated") throw new Error("no plan");
+    expect(plan.activity.content.count).toBe(70);
+    expect(plan.activity.canonical.steps).toHaveLength(51);
+    expect(plan.activity.canonical.steps.at(-1)?.step).toBe("Step 50");
+    const published = boundedRunnerActivity(plan.activity, "cursor");
+    expect(published.content.count).toBe(70);
+    if (published.canonical?.kind !== "plan_updated") throw new Error("missing published checklist");
+    expect(published.canonical.steps).toHaveLength(50);
+    const stored = boundedTurnChecklist(plan.activity.canonical, "now");
+    expect(stored.items).toHaveLength(50);
+    expect(stored.truncated).toBe(true);
+  });
+
+  it("maps Cursor's todo status spellings onto the three checklist statuses", () => {
+    const events = mapCursorMessage(
+      {
+        type: "tool_call",
+        call_id: "call-plan",
+        name: "updateTodos",
+        status: "running",
+        args: {
+          todos: [
+            { content: "Read", status: "TODO_STATUS_COMPLETED" },
+            { content: "Write", status: "inProgress" },
+            { content: "Drop", status: "cancelled" },
+            { content: "Test" }
+          ]
+        }
+      },
+      ctx()
+    );
+    expect(events[0]).toMatchObject({ activity: { title: "Update checklist" } });
+    expect(events[1]).toMatchObject({
+      activity: {
+        title: "Checklist updated",
+        canonical: {
+          steps: [
+            { step: "Read", status: "completed" },
+            { step: "Write", status: "in_progress" },
+            { step: "Drop", status: "pending" },
+            { step: "Test", status: "pending" }
+          ]
+        }
+      }
+    });
+  });
+
+  it("distinguishes an explicit empty checklist from missing tool arguments", () => {
+    const call = { type: "tool_call", name: "updateTodos", status: "running" };
+    expect(canonicalKinds(mapCursorMessage(call, ctx()))).toEqual(["tool_started"]);
+    expect(mapCursorMessage({ ...call, args: { todos: [] } }, ctx())[1]).toMatchObject({
+      activity: { canonical: { kind: "plan_updated", steps: [] } }
+    });
   });
 
   it("never renders the clarifying-question custom tool as a generic tool call", () => {

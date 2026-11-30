@@ -13,41 +13,18 @@ extension APIClient {
     /// means the backend is still resolving a plan write and has no
     /// authoritative snapshot, so the caller retries.
     public func fetchAgentSessionPlan(sessionId: String) async throws -> AgentSessionPlanResponse {
-        var request = URLRequest(url: try url(pathSegments: ["api", "agent-sessions", sessionId, "plan"]))
-        request.httpMethod = "GET"
-        if !authToken.isEmpty {
-            request.setValue("Bearer \(authToken)", forHTTPHeaderField: "Authorization")
-        }
-        let (data, response) = try await urlSession.data(for: request)
-        guard let http = response as? HTTPURLResponse else {
-            throw URLError(.badServerResponse)
-        }
-        guard (200..<300).contains(http.statusCode) else {
-            throw Self.planReadError(statusCode: http.statusCode, body: data)
-        }
-        do {
-            return try JSONDecoder().decode(AgentSessionPlanResponse.self, from: data)
-        } catch {
-            throw APIClientError.invalidResponse("Backend response did not match the expected shape.")
+        try await codedRefusalRequest(["api", "agent-sessions", sessionId, "plan"]) { statusCode, body in
+            Self.planReadError(statusCode: statusCode, body: body)
         }
     }
 
-    private static func planReadError(statusCode: Int, body: Data) -> Error {
-        struct ErrorBody: Decodable {
-            var error: String?
-            var message: String?
-            var statusCode: Int?
-        }
-        let decoded = try? JSONDecoder().decode(ErrorBody.self, from: body)
+    private static func planReadError(statusCode: Int, body decoded: CodedRefusalBody?) -> Error {
         let message = decoded?.error ?? decoded?.message ?? "Backend returned HTTP \(statusCode)."
         switch statusCode {
         case 401:
             return APIClientError.unauthorized
         case 404:
-            // Fastify's route miss carries `statusCode` and a "Route GET:…"
-            // message; the plan route's own 404 carries only `error`.
-            let isRouteMiss = decoded?.statusCode == 404 && decoded?.message?.hasPrefix("Route ") == true
-            return isRouteMiss
+            return decoded?.isRouteMiss == true
                 ? AgentSessionPlanReadError.unsupportedBackend
                 : AgentSessionPlanReadError.sessionNotFound(message)
         case 503:

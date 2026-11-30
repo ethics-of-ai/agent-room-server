@@ -152,16 +152,56 @@ final class ManagedSettingsFileStoreTests: XCTestCase {
         XCTAssertEqual(try modificationDate(of: url), writtenAt)
     }
 
-    func testGitNetworkAccessWritesBothHonestKeys() throws {
+    func testCodexSandboxToggleOwnsTheSandboxKeyAlone() throws {
         let url = temporaryFileURL()
 
-        let enabled = try store.update(at: url) { $0.setCodexGitNetworkAccess(true) }
-        XCTAssertEqual(enabled.codexWorkspaceNetworkAccess, true)
-        XCTAssertEqual(enabled.codexSandboxMode, ManagedBackendSettings.codexSandboxModeDangerFullAccess)
+        let fresh = store.read(at: url).settings
+        XCTAssertFalse(fresh.codexSandboxEnabled, "An absent key is the backend default, full access.")
 
-        let disabled = try store.update(at: url) { $0.setCodexGitNetworkAccess(false) }
-        XCTAssertEqual(disabled.codexWorkspaceNetworkAccess, false)
-        XCTAssertEqual(disabled.codexSandboxMode, ManagedBackendSettings.codexSandboxModeWorkspaceWrite)
+        let sandboxed = try store.update(at: url) {
+            $0.codexWorkspaceNetworkAccess = true
+            $0.setCodexSandboxEnabled(true)
+        }
+        XCTAssertEqual(sandboxed.codexSandboxMode, ManagedBackendSettings.codexSandboxModeWorkspaceWrite)
+        XCTAssertEqual(sandboxed.codexWorkspaceNetworkAccess, true)
+        XCTAssertTrue(sandboxed.codexSandboxEnabled)
+
+        let fullAccess = try store.update(at: url) { $0.setCodexSandboxEnabled(false) }
+        XCTAssertNil(fullAccess.codexSandboxMode)
+        XCTAssertEqual(fullAccess.codexWorkspaceNetworkAccess, true)
+        XCTAssertNil(store.read(at: url).settings.codexSandboxMode)
+    }
+
+    func testReadOnlyCountsAsSandboxedAndFullAccessDoesNot() {
+        XCTAssertTrue(ManagedBackendSettings.isCodexSandboxed("read-only"))
+        XCTAssertFalse(ManagedBackendSettings.isCodexSandboxed(ManagedBackendSettings.codexSandboxModeDangerFullAccess))
+    }
+
+    func testRetiredToggleOffPairClearsOnlyWhenBothKeysMatch() {
+        var retired = ManagedBackendSettings()
+        retired.codexSandboxMode = ManagedBackendSettings.codexSandboxModeWorkspaceWrite
+        retired.codexWorkspaceNetworkAccess = false
+        retired.clearRetiredCodexTogglePair()
+        XCTAssertNil(retired.codexSandboxMode)
+        XCTAssertNil(retired.codexWorkspaceNetworkAccess)
+
+        var retiredOn = ManagedBackendSettings()
+        retiredOn.codexSandboxMode = ManagedBackendSettings.codexSandboxModeDangerFullAccess
+        retiredOn.codexWorkspaceNetworkAccess = true
+        retiredOn.clearRetiredCodexTogglePair()
+        XCTAssertNil(retiredOn.codexSandboxMode)
+        XCTAssertNil(retiredOn.codexWorkspaceNetworkAccess)
+
+        var fullAccessOnly = ManagedBackendSettings()
+        fullAccessOnly.codexSandboxMode = ManagedBackendSettings.codexSandboxModeDangerFullAccess
+        fullAccessOnly.clearRetiredCodexTogglePair()
+        XCTAssertEqual(fullAccessOnly.codexSandboxMode, ManagedBackendSettings.codexSandboxModeDangerFullAccess)
+
+        var chosen = ManagedBackendSettings()
+        chosen.codexSandboxMode = ManagedBackendSettings.codexSandboxModeWorkspaceWrite
+        chosen.codexWorkspaceNetworkAccess = true
+        chosen.clearRetiredCodexTogglePair()
+        XCTAssertEqual(chosen.codexSandboxMode, ManagedBackendSettings.codexSandboxModeWorkspaceWrite)
     }
 
     // MARK: - The version-2 document

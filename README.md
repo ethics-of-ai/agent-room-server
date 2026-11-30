@@ -138,8 +138,9 @@ not a sandbox.
 
 - Agents load the repository's own configuration: `AGENTS.md`, `CLAUDE.md`,
   skills, hooks, and MCP servers. Only register repositories you trust.
-- Claude Code's default mode is not confined to the workspace. Cursor's sandbox
-  limits writes and network access, not reads.
+- Claude Code's and Codex's default modes are not confined to the workspace.
+  Codex has an opt-in workspace sandbox. Cursor's sandbox limits writes and
+  network access, not reads.
 - File access stays inside registered folders, checks symlinks, and hides
   secret-named files. Git accepts fixed operations, never command strings.
 - The backend listens on your network. Set an access token before you connect

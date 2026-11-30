@@ -62,9 +62,9 @@ final class ThreadPlanContractTests: XCTestCase {
     }
 
     func testPlanReadUsesAuthenticatedSessionRoute() async throws {
-        PlanURLProtocol.respond(status: 200, body: #"{"schemaVersion":1,"plan":null}"#)
-        let response = try await makeClient().fetchAgentSessionPlan(sessionId: "agent-session-1")
-        let request = try XCTUnwrap(PlanURLProtocol.request)
+        ContractStubURLProtocol.respond(status: 200, body: #"{"schemaVersion":1,"plan":null}"#)
+        let response = try await ContractStubURLProtocol.makeClient().fetchAgentSessionPlan(sessionId: "agent-session-1")
+        let request = try XCTUnwrap(ContractStubURLProtocol.request)
         XCTAssertEqual(request.url?.path, "/base/api/agent-sessions/agent-session-1/plan")
         XCTAssertEqual(request.httpMethod, "GET")
         XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer test-token")
@@ -72,35 +72,35 @@ final class ThreadPlanContractTests: XCTestCase {
     }
 
     func testSendTurnPostsPlanToolsRequired() async throws {
-        PlanURLProtocol.respond(status: 200, body: "{}")
-        _ = try? await makeClient().sendAgentTurn(sessionId: "agent-session-1", message: "Plan it", planToolsRequired: true)
-        let body = try XCTUnwrap(PlanURLProtocol.body)
+        ContractStubURLProtocol.respond(status: 200, body: "{}")
+        _ = try? await ContractStubURLProtocol.makeClient().sendAgentTurn(sessionId: "agent-session-1", message: "Plan it", planToolsRequired: true)
+        let body = try XCTUnwrap(ContractStubURLProtocol.body)
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
         XCTAssertEqual(object["context"] as? [String: Bool], ["planToolsRequired": true])
     }
 
     func testOlderBackendRouteMissIsUnsupportedNotAnAbsentPlan() async throws {
         // Fastify's default body for a route an older backend never registered.
-        PlanURLProtocol.respond(status: 404, body: """
+        ContractStubURLProtocol.respond(status: 404, body: """
         {"message":"Route GET:/api/agent-sessions/agent-session-1/plan not found","error":"Not Found","statusCode":404}
         """)
         await assertPlanReadThrows(.unsupportedBackend)
     }
 
     func testUnknownSessionIsNotAnUnsupportedBackend() async throws {
-        PlanURLProtocol.respond(status: 404, body: #"{"error":"Agent session was not found"}"#)
+        ContractStubURLProtocol.respond(status: 404, body: #"{"error":"Agent session was not found"}"#)
         await assertPlanReadThrows(.sessionNotFound("Agent session was not found"))
     }
 
     func testUnresolvedPlanWriteIsUnavailable() async throws {
-        PlanURLProtocol.respond(status: 503, body: #"{"error":"This thread's plan state is being recovered; retry shortly"}"#)
+        ContractStubURLProtocol.respond(status: 503, body: #"{"error":"This thread's plan state is being recovered; retry shortly"}"#)
         await assertPlanReadThrows(.unavailable("This thread's plan state is being recovered; retry shortly"))
     }
 
     func testRejectedTokenStaysUnauthorized() async throws {
-        PlanURLProtocol.respond(status: 401, body: #"{"error":"Unauthorized"}"#)
+        ContractStubURLProtocol.respond(status: 401, body: #"{"error":"Unauthorized"}"#)
         do {
-            _ = try await makeClient().fetchAgentSessionPlan(sessionId: "agent-session-1")
+            _ = try await ContractStubURLProtocol.makeClient().fetchAgentSessionPlan(sessionId: "agent-session-1")
             XCTFail("A 401 must throw")
         } catch let error as APIClientError {
             XCTAssertEqual(error, .unauthorized)
@@ -141,7 +141,7 @@ final class ThreadPlanContractTests: XCTestCase {
         line: UInt = #line
     ) async {
         do {
-            _ = try await makeClient().fetchAgentSessionPlan(sessionId: "agent-session-1")
+            _ = try await ContractStubURLProtocol.makeClient().fetchAgentSessionPlan(sessionId: "agent-session-1")
             XCTFail("Expected \(expected), got a plan read", file: file, line: line)
         } catch let error as AgentSessionPlanReadError {
             XCTAssertEqual(error, expected, file: file, line: line)
@@ -156,51 +156,5 @@ final class ThreadPlanContractTests: XCTestCase {
 
     private func jsonObject(_ context: AgentTurnContext) throws -> NSDictionary {
         try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(context)) as? NSDictionary)
-    }
-
-    private func makeClient() -> APIClient {
-        let config = URLSessionConfiguration.ephemeral
-        config.protocolClasses = [PlanURLProtocol.self]
-        return APIClient(serverBaseURL: URL(string: "http://example.test/base")!, authToken: "test-token",
-                         urlSession: URLSession(configuration: config))
-    }
-}
-
-private final class PlanURLProtocol: URLProtocol, @unchecked Sendable {
-    nonisolated(unsafe) static var request: URLRequest?
-    nonisolated(unsafe) static var body: Data?
-    nonisolated(unsafe) static var status = 200
-    nonisolated(unsafe) static var responseBody = Data()
-
-    static func respond(status: Int, body: String) {
-        request = nil
-        self.body = nil
-        self.status = status
-        responseBody = Data(body.utf8)
-    }
-
-    override class func canInit(with request: URLRequest) -> Bool { true }
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-    override func startLoading() {
-        Self.request = request
-        Self.body = request.httpBody ?? request.httpBodyStream.map(Self.readAll)
-        let response = HTTPURLResponse(url: request.url!, statusCode: Self.status, httpVersion: nil, headerFields: nil)!
-        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Self.responseBody)
-        client?.urlProtocolDidFinishLoading(self)
-    }
-    override func stopLoading() {}
-
-    private static func readAll(_ stream: InputStream) -> Data {
-        stream.open()
-        defer { stream.close() }
-        var data = Data()
-        var buffer = [UInt8](repeating: 0, count: 4096)
-        while stream.hasBytesAvailable {
-            let count = stream.read(&buffer, maxLength: buffer.count)
-            guard count > 0 else { break }
-            data.append(buffer, count: count)
-        }
-        return data
     }
 }

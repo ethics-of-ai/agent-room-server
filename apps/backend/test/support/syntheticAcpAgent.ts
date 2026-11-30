@@ -133,7 +133,8 @@ function emitTurn() {
   update({ sessionUpdate: "agent_thought_chunk", messageId: "r1", content: { type: "text", text: "thinking" } });
   update({ sessionUpdate: "tool_call", toolCallId: "t1", status: "in_progress", kind: "read", title: "List files" });
   update({ sessionUpdate: "tool_call_update", toolCallId: "t1", status: "completed", rawOutput: { exit_code: 0 } });
-  update({ sessionUpdate: "plan", entries: [{ content: "Step one", status: "completed" }] });
+  update({ sessionUpdate: "plan", entries: [{ content: "Step one", status: "completed" }, { content: "Step two", status: "in_progress" }, { content: "Step three", status: "skipped" }] });
+  if (process.argv.includes("clear_plan")) update({ sessionUpdate: "plan", entries: [] });
   update({ sessionUpdate: "usage_update", used: 1234, size: 200000 });
   // No canonical reading; must produce no event at all.
   update({ sessionUpdate: "session_info_update" });

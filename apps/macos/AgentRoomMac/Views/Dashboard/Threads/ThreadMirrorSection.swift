@@ -44,16 +44,15 @@ struct ThreadMirrorSection: View {
                         ThreadSelectedDetail(
                             session: session,
                             branch: ThreadCheckoutBranch.label(for: session, in: supervisor.workspaceSnapshot),
-                            messages: threadMirrorStore.selectedMessages,
+                            rows: threadMirrorStore.selectedTranscriptRows,
+                            checklists: threadMirrorStore.selectedTurnChecklists,
                             events: threadMirrorStore.selectedEvents,
+                            planState: threadMirrorStore.selectedPlanState,
                             isCancelling: threadMirrorStore.isCancelling(session),
                             stopAction: stopSelectedTurn
                         )
                         .id(session.id)
-                        .opacity(selectionIsHidden ? 0 : 1)
-                        .allowsHitTesting(!selectionIsHidden)
-                        .disabled(selectionIsHidden)
-                        .accessibilityHidden(selectionIsHidden)
+                        .hiddenInPlace(selectionIsHidden)
                     }
                     if threadMirrorStore.selectedSession == nil || selectionIsHidden {
                         ThreadSelectionPlaceholder(
@@ -71,15 +70,15 @@ struct ThreadMirrorSection: View {
             guard scenePhase == .active else { return }
             await threadMirrorStore.runPolling { supervisor.currentAPIClient() }
         }
-        .onChange(of: threadMirrorStore.selectedSessionID) { refreshSelectedMessages() }
+        .onChange(of: threadMirrorStore.selectedSessionID) { refreshSelectedThread() }
     }
 
     private func clearFilters() { query = ""; filter = .all }
     private func refreshThreads() {
         Task { await threadMirrorStore.refresh(using: supervisor.currentAPIClient()) }
     }
-    private func refreshSelectedMessages() {
-        Task { await threadMirrorStore.refreshSelectedMessages(using: supervisor.currentAPIClient()) }
+    private func refreshSelectedThread() {
+        Task { await threadMirrorStore.refreshSelectedThread(using: supervisor.currentAPIClient()) }
     }
     private func stopSelectedTurn() {
         guard !selectionIsHidden else { return }

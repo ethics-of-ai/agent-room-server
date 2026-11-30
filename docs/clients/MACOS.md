@@ -32,7 +32,8 @@ XcodeGen. CI and public release select Xcode 27.0.
 
 The Threads dashboard is read and control UI over backend sessions. It does not
 create sessions, send turns, select context or model settings, upload
-attachments, or execute a runner.
+attachments, or execute a runner. It shows no turn suggestions, since it
+cannot send the turn one would start.
 
 ## Dashboard and appearance
 
@@ -142,8 +143,12 @@ while it is on.
 Sketches have no Mac setting. Supporting clients find repository sketches
 through the `repositorySketches` capability.
 
-The Codex network toggle writes both `codexWorkspaceNetworkAccess` and the
-required sandbox mode. It does not rewrite runner protocol or arguments.
+The Runner pane's **Sandbox Codex turns** toggle owns `codexSandboxMode` alone.
+On writes `workspace-write`; off clears the key so the backend's full-access
+default applies. Any sandbox value other than `danger-full-access` reads as on.
+It does not touch `codexWorkspaceNetworkAccess`, runner protocol, or arguments.
+The one-time upgrade from the retired Git network toggle is described under
+[Codex workspace configuration and network](../safety/TRUST_AND_SAFETY.md#codex-workspace-configuration-and-network).
 
 ## Runner bootstrap and readiness
 
@@ -303,8 +308,35 @@ placeholder and hides its controls; removing it shows an unavailable placeholder
 until another selection. Failed refresh retains the last successful data and
 selection alongside its error. Failed transcript reads remain retryable.
 
-On macOS 27, Transcript and Events use the native tabs picker for content
-navigation. Earlier supported systems retain the segmented picker.
+The transcript shows each turn's checklist, the runner's own todo list for
+that turn, after the turn's last message. A running turn's checklist with no
+message yet goes last. While the turn runs the checklist is expanded with the
+item in progress emphasized; once it settles it collapses to one row such as
+"4 of 5 done", says how many items were left undone, and says when the backend
+cut the list short. The words are the shared ones visionOS uses. While a thread
+plan step runs in that turn, the header names the step. The store reads
+`GET /api/agent-sessions/:id/checklists` beside the transcript, on the same
+poll as messages. Each read tracks its own freshness and updates the transcript
+as soon as it finishes. Selecting another thread discards pending results
+from the previous selection, including errors. A failed checklist read
+keeps the last one shown and retries on the next poll, even for an idle thread.
+The read includes a running turn's current checklist. The Events tab labels a
+`coding_plan_updated` without an explanation "Checklist updated".
+
+Plan is the third content tab. It shows the selected thread's plan read-only:
+objective, completion criteria, status with any pause reason, resume note,
+summary, and each step with its outcome and blocker. Plan status, step status,
+pause reason and failed-read wording are the shared ones visionOS uses.
+`SelectedThreadPlanStore` reads the new selection immediately. Its state is shown only for that session.
+It rereads when the latest `agent_plan_changed` for the thread names another
+plan or a newer revision, when polling resumes or recovers from a failure,
+and when a turn settles. A changed turn count on an idle thread also detects a
+whole turn that ran between polls. A `503` retries on the next poll. An absent
+plan, an older backend, a `503` and other failures each have their own state. The
+reread rules and read outcomes are the shared ones in `AgentRoomClient`.
+
+On macOS 27, Transcript, Events and Plan use the native tabs picker for
+content navigation. Earlier supported systems retain the segmented picker.
 Each new selection opens Transcript at the latest content. Transcript and Events
 keep independent reading positions while switching tabs. A reader follows
 appends and growth of the last message until the operator scrolls away. Returning

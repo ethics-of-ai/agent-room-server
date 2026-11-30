@@ -157,6 +157,7 @@ final class BackendSupervisor {
         prepareAgentRoomHomeForLaunch()
         loadManagedSettings(seedingFrom: defaults)
         migrateLegacyCodexReasoningEffortIfNeeded()
+        clearRetiredCodexTogglePairOnce(markingIn: defaults)
         checkRunnerBootstrap()
     }
 
@@ -223,10 +224,10 @@ final class BackendSupervisor {
         ) ?? managedSettings.codexReasoningEffort
     }
 
-    var displayedCodexWorkspaceNetworkAccess: Bool {
-        settingStatus(for: .codexWorkspaceNetworkAccess)?.displayedBool(
-            fileValue: managedSettings.codexGitNetworkAccessEnabled
-        ) ?? managedSettings.codexGitNetworkAccessEnabled
+    var displayedCodexSandboxEnabled: Bool {
+        ManagedBackendSettings.isCodexSandboxed(settingStatus(for: .codexSandboxMode)?.displayedString(
+            fileValue: managedSettings.codexSandboxMode
+        ) ?? managedSettings.codexSandboxMode)
     }
 
     var displayedTerminalEnabled: Bool {
@@ -320,13 +321,13 @@ final class BackendSupervisor {
         appendDiagnostic("info", isEnabled ? "Enabled crash auto-restart for the backend sidecar." : "Disabled crash auto-restart for the backend sidecar.")
     }
 
-    func updateCodexWorkspaceNetworkAccess(_ isEnabled: Bool) {
+    func updateCodexSandboxEnabled(_ isEnabled: Bool) {
         updateManagedSettings(
             describedAs: isEnabled
-                ? "Enabled Codex workspace network access for future backend launches."
-                : "Disabled Codex workspace network access for future backend launches."
+                ? "Sandboxed Codex turns to the workspace for future backend launches."
+                : "Gave Codex turns full access for future backend launches."
         ) { settings in
-            settings.setCodexGitNetworkAccess(isEnabled)
+            settings.setCodexSandboxEnabled(isEnabled)
         }
     }
 
@@ -1700,6 +1701,8 @@ final class BackendSupervisor {
     /// them is written explicitly, including the ones that match a backend
     /// default, because the app *always* injected a value before — so writing
     /// only the differences would quietly change what an upgraded install runs.
+    /// The one exception is the legacy Codex network toggle. Seeding it would
+    /// write a sandbox pair that overrides Codex's full-access default.
     private static func legacyManagedSettingsSeed(from defaults: UserDefaults) -> ManagedBackendSettings {
         var seed = ManagedBackendSettings()
         if let runnerKind = defaults.string(forKey: LegacySettingKey.runnerKind),
@@ -1708,7 +1711,6 @@ final class BackendSupervisor {
         } else {
             seed.runnerKind = AppSettings.defaultRunnerKind
         }
-        seed.setCodexGitNetworkAccess(defaults.bool(forKey: LegacySettingKey.codexWorkspaceNetworkAccessEnabled))
         seed.terminalEnabled = defaults.bool(forKey: LegacySettingKey.terminalEnabled)
         // Absent key keeps the backend default (ON); an explicit stored value wins.
         seed.sceneEngineEnabled = defaults.object(forKey: LegacySettingKey.sceneEngineEnabled) != nil
@@ -1731,7 +1733,6 @@ private enum SettingKey {
 /// Preferences that moved into the backend's `settings.json`. They are read once,
 /// to seed that file on first run, and never written again.
 private enum LegacySettingKey {
-    static let codexWorkspaceNetworkAccessEnabled = "codexWorkspaceNetworkAccessEnabled"
     static let terminalEnabled = "terminalEnabled"
     static let sceneEngineEnabled = "sceneEngineEnabled"
     static let runnerKind = "runnerKind"

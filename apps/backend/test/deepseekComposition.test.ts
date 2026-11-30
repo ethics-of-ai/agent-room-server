@@ -49,6 +49,11 @@ describe("DeepSeek managed composition", () => {
     expect(byId.get("bash")).toMatchObject({ name: "@deepseek-ai/dsh-bash-sandbox", config: { timeoutMs: 60000 } });
     expect(byId.get("tool-bash")?.config).toEqual({ enableRunInBackground: true });
     expect(byId.get("sessions")?.config).toEqual({ root: "process.env.DSH_SESSION_ROOT", compression: "none" });
+    // The checklist tool is mounted, so `todo_write` is in the model's tool list.
+    expect(byId.get("tool-todo")).toMatchObject({
+      name: "@deepseek-ai/dsh-tool-todo",
+      config: { allowParallelInProgress: true }
+    });
     // Background shell jobs wake the agent when they settle, at most three
     // times before a person's message refills the budget.
     expect(byId.get("jobs")?.name).toBe("@deepseek-ai/dsh-jobs-local");
@@ -79,7 +84,7 @@ describe("DeepSeek managed composition", () => {
     const rows = rowsOf(await readFile(await prepareDeepSeekComposition(config, undefined, "connection_test"), "utf8"));
     const names = rows.map((row) => row.name);
     expect(names).toContain("@deepseek-ai/dsh-sdk-jsonrpc-server");
-    for (const tool of ["tool-bash", "tool-fs", "bash-sandbox", "shell-env", "jobs-local", "tool-jobs", "subagent", "subagent-spawn-in-process", "tool-subagent"]) {
+    for (const tool of ["tool-bash", "tool-fs", "tool-todo", "bash-sandbox", "shell-env", "jobs-local", "tool-jobs", "subagent", "subagent-spawn-in-process", "tool-subagent"]) {
       expect(names).not.toContain(`@deepseek-ai/dsh-${tool}`);
     }
     expect(rows.some((row) => row.id === "agentroom-tools")).toBe(false);

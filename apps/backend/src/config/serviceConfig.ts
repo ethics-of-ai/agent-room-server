@@ -7,6 +7,7 @@ import {
   defaultClaudeCodePermissionMode,
   serviceConfigSchema
 } from "../domain/schemas";
+import { defaultCodexSandboxMode } from "../domain/runnerDefaults";
 import { booleanEnv, listEnv, numberEnv, optionalEnv } from "./env";
 import {
   SETTINGS_SCHEMA_VERSION,
@@ -157,7 +158,7 @@ export function toPublicConfig(config: ServiceConfig, onDiskSettings?: ManagedSe
     requireAuth: config.requireAuth,
     codexRunnerProtocol: config.codexRunnerProtocol ?? "jsonrpc",
     codexApprovalPolicy: config.codexApprovalPolicy ?? "never",
-    codexSandboxMode: config.codexSandboxMode ?? "workspace-write",
+    codexSandboxMode: config.codexSandboxMode ?? defaultCodexSandboxMode,
     codexWorkspaceNetworkAccess: config.codexWorkspaceNetworkAccess ?? false,
     claudeCodePermissionMode: config.claudeCodePermissionMode ?? defaultClaudeCodePermissionMode,
     claudeCodeInheritProviderAuth: config.claudeCodeInheritProviderAuth ?? false,

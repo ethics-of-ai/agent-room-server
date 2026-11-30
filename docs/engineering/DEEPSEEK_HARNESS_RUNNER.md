@@ -106,11 +106,16 @@ session store, session title, session projections, system prompt, tool
 registry, agent registry, agent loop with no startup agents, working-directory
 service, subprocess and sandbox services, workspace-write policy, sandbox
 filesystem and shell services, the `bash` tool, the `read`, `write`, and `edit`
-tools, the local job registry and job tools, in-process spawn subagents behind
+tools, the `todo_write` checklist tool, the local job registry and job tools, in-process spawn subagents behind
 one `subagent` tool, and JSONL persistence. Shell calls have a 60-second
 timeout and `run_in_background` is on. Job completions wake the agent
 (`completionDelivery: wakeup`) at most three times in a row
-(`maxConsecutiveWakes: 3`); see [Background work](#background-work). The
+(`maxConsecutiveWakes: 3`); see [Background work](#background-work).
+`todo_write` accepts several items in progress at once
+(`allowParallelInProgress: true`), because background jobs and subagents run
+beside the agent. Each call appends a `todo/write` event, which the adapter
+maps to the turn checklist; a subagent's list stays in its own session log and
+is not shown. The
 graph mounts no forked subagents, workspace instructions, skills,
 `read_image`, compaction, or DeepSeek session-log upload. Roots use `DSH_CWD` and `DSH_SESSION_ROOT`. Every
 session graph adds the AgentRoom tool plugin; the provider connection test's

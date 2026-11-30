@@ -61,7 +61,7 @@ const allowlist: Readonly<Record<string, number>> = {
   "apps/visionos/AgentRoom/Views/SpatialScene/Rendering/SpatialSceneRealityView.swift": 1189,
   "apps/backend/src/runner/deepseek/DeepSeekHarnessRunner.ts": 994,
   "apps/backend/src/config/settingsStore.ts": 1030,
-  "apps/backend/src/runner/acp/AcpRunner.ts": 1023,
+  "apps/backend/src/runner/acp/AcpRunner.ts": 1021,
   "apps/backend/src/scene/diagram/mermaidImport.ts": 1006,
   // Reviewed for a split and deliberately left whole. The two collaborators
   // proposed for it, one for hydration and one for turn settlement, are
@@ -86,7 +86,6 @@ const allowlist: Readonly<Record<string, number>> = {
   "apps/visionos/AgentRoom/Views/Workspace/WorkspaceWindowView.swift": 802,
   "apps/backend/src/domain/models.ts": 680,
   "apps/backend/src/scene/diagram/humanEdits.ts": 639,
-  "apps/backend/src/protocol/coding/events.ts": 603,
 
   "apps/backend/test/codexJsonRpcRunner.test.ts": 1480,
   "apps/backend/test/workspaceContext.test.ts": 1233,

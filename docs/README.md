@@ -26,6 +26,7 @@ For a focused change, start with the matching sections:
 | Permission input | [Permission answers](api/API.md#permission-answers) | [Approval](safety/TRUST_AND_SAFETY.md#permission-approval) |
 | Question input | [Question answers](api/API.md#clarifying-question-answers) | [Questions and storage](safety/TRUST_AND_SAFETY.md#clarifying-questions) |
 | Thread plans | [Plan read and event](api/API.md#thread-plans) | [Plan bounds and storage](safety/TRUST_AND_SAFETY.md#thread-plans) |
+| Turn suggestions | [Suggestion read, dismiss and event](api/API.md#turn-suggestions) | [What a suggestion can do](safety/TRUST_AND_SAFETY.md#turn-suggestions) |
 | Language services | [Semantic protocol](api/API.md#editor-language-services) | [Execution](safety/TRUST_AND_SAFETY.md#language-services) |
 
 ## Runners

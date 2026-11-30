@@ -1,8 +1,9 @@
-import type { AgentRunnerActivity, AgentRunnerEvent, CanonicalPlanStep, RunnerMetadata } from "../AgentRunner";
+import type { AgentRunnerActivity, AgentRunnerEvent, RunnerMetadata } from "../AgentRunner";
 import { arrayValue, nonnegativeIntegerValue, objectValue, stringValue } from "../shared/jsonValues";
 import { compactDisplayText, displayTextValue } from "../shared/displayText";
 import { CURSOR_QUESTION_TOOL_NAME } from "./questions";
 import { isAgentRoomToolName } from "../shared/agentToolPrivacy";
+import { CHECKLIST_UPDATED_TITLE, UPDATE_CHECKLIST_TOOL_TITLE, countedChecklistSteps, type CountedChecklist } from "../shared/checklistSteps";
 import { decodeCursorShellDelta } from "./delta";
 
 /**
@@ -147,7 +148,7 @@ function toolCallActivities(object: Record<string, unknown>, runner: RunnerMetad
   // are private.
   const agentRoomTool = agentRoomCustomToolName(object);
   if (status === "running") {
-    const planSteps = agentRoomTool ? undefined : planStepsFrom(name, object.args);
+    const checklist = agentRoomTool ? undefined : checklistFrom(name, object.args);
     const description = agentRoomTool ?? compactDisplayText(displayTextValue(object.args));
     const args = agentRoomTool ? { providerIdentifier: "custom-user-tools", toolName: agentRoomTool } : objectValue(object.args);
     const started = activity({
@@ -159,12 +160,12 @@ function toolCallActivities(object: Record<string, unknown>, runner: RunnerMetad
       runner: toolRunner
     });
     // updateTodos / createPlan also surface the plan itself.
-    return planSteps
+    return checklist
       ? [started, activity({
           kind: "cursor_plan_updated",
-          title: "Plan updated",
-          content: { count: planSteps.length },
-          canonical: { kind: "plan_updated", steps: planSteps },
+          title: CHECKLIST_UPDATED_TITLE,
+          content: { count: checklist.count },
+          canonical: { kind: "plan_updated", steps: checklist.steps },
           runner: toolRunner
         })]
       : [started];
@@ -217,15 +218,13 @@ function compactionFromTask(object: Record<string, unknown>, runner: RunnerMetad
   })];
 }
 
-function planStepsFrom(name: string, args: unknown): CanonicalPlanStep[] | undefined {
+function checklistFrom(name: string, args: unknown): CountedChecklist | undefined {
   if (name !== "updateTodos" && name !== "createPlan") return undefined;
-  const todos = arrayValue(objectValue(args)?.todos ?? objectValue(args)?.steps);
-  if (todos.length === 0) return undefined;
-  return todos.flatMap((todo) => {
-    const object = objectValue(todo);
-    const step = stringValue(object?.content) ?? stringValue(object?.step) ?? stringValue(todo);
-    return step ? [{ step, status: stringValue(object?.status) ?? "pending" }] : [];
-  });
+  const todos = objectValue(args)?.todos ?? objectValue(args)?.steps;
+  if (!Array.isArray(todos)) return undefined;
+  // A todo may arrive as a bare string.
+  const entries = todos.map((todo) => (typeof todo === "string" ? { content: todo } : todo));
+  return countedChecklistSteps("cursor", entries, ["content", "step"]);
 }
 
 function usageEvent(
@@ -273,7 +272,7 @@ function labelForTool(name: string): string {
       return "Run subagent";
     case "updateTodos":
     case "createPlan":
-      return "Update plan";
+      return UPDATE_CHECKLIST_TOOL_TITLE;
     case "mcp":
       return "Call MCP tool";
     case "generateImage":

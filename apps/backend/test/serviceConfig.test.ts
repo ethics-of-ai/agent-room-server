@@ -12,7 +12,7 @@ describe("service config", () => {
       expect(config.stateDir).toContain(".agentroom/state");
       expect(config.codexRunnerProtocol).toBe("jsonrpc");
       expect(config.codexApprovalPolicy).toBe("never");
-      expect(config.codexSandboxMode).toBe("workspace-write");
+      expect(config.codexSandboxMode).toBe("danger-full-access");
       expect(config.codexWorkspaceNetworkAccess).toBe(false);
       expect(config.terminalMaxSessions).toBe(8);
       expect(config.languageServicesEnabled).toBe(false);

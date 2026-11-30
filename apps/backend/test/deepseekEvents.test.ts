@@ -204,6 +204,26 @@ describe("DeepSeek session event mapping", () => {
     });
   });
 
+  it("counts valid todos beyond the retained steps", () => {
+    const todos = Array.from({ length: 70 }, (_, index) => ({ content: `Step ${index}` }));
+    const { events } = mapDeepSeekSessionEvent(event("todo/write", { todos: [...todos, { content: "" }] }), context());
+    expect(events[0]).toMatchObject({ activity: { content: { count: 70 } } });
+  });
+
+  it("reads an unknown or missing todo status as pending", () => {
+    const result = mapDeepSeekSessionEvent(
+      event("todo/write", { todos: [{ content: "Plan", status: "blocked" }, { content: "Ship" }] }),
+      context()
+    );
+
+    expect(result.events[0]).toMatchObject({
+      activity: {
+        title: "Checklist updated",
+        canonical: { steps: [{ step: "Plan", status: "pending" }, { step: "Ship", status: "pending" }] }
+      }
+    });
+  });
+
   it("accumulates token totals but reports occupancy from the latest request alone", () => {
     // The cumulative figures re-count the cached conversation on every tool
     // round-trip, so using them as occupancy would overstate it by roughly the

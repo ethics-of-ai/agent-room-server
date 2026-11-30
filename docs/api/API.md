@@ -2949,9 +2949,165 @@ The event carries no plan text. Treat it as a signal to reread the plan route.
 Revisions order snapshots within one `planId` only: a replacement plan starts
 again at revision 1, so a new `planId` always needs a reread. Also reread on
 reconnect and when a turn settles, since a client can miss the event. The event
-is not written to the durable audit log. `coding_plan_updated` is unrelated:
-it reports a runner's own native checklist, which cannot change the stored
-plan.
+is not written to the durable audit log. `coding_plan_updated` carries the
+turn checklist, which never changes the stored plan; see
+[Turn checklists](#turn-checklists).
+
+### Turn checklists
+
+A turn checklist is the runner's own native todo list for one turn, the short
+horizon beside the thread plan. Codex, Cursor, managed DeepSeek and ACP agents
+report one natively, and Claude Code reports the one it writes with
+AgentRoom's `update_checklist` tool. The live
+`coding_plan_updated` event carries each change. The wire names keep the word
+"plan" for compatibility with shipped clients; docs and UI call it the
+checklist.
+
+Each step's `status` is `pending`, `in_progress` or `completed`. The field stays
+an open string on the wire, so clients must still treat an unknown value as
+`pending`.
+
+Each update replaces the turn's entire checklist. An explicit empty list clears
+its items. The backend keeps the final checklist when the turn settles,
+including any unfinished items.
+A turn that never reported one has none. Read them with:
+
+```text
+GET /api/agent-sessions/:sessionId/checklists
+```
+
+```json
+{
+  "checklists": [
+    {
+      "turnId": "agent-turn-1",
+      "explanation": null,
+      "items": [
+        { "text": "Write the migration", "status": "completed" },
+        { "text": "Run the suite", "status": "in_progress" }
+      ],
+      "truncated": false,
+      "updatedAt": "2026-11-22T20:28:48.087Z"
+    }
+  ]
+}
+```
+
+The read returns the latest 100 turns that have a checklist, oldest first. It
+includes a running turn's current checklist. A stored checklist holds at most
+50 items, and each item's text and the explanation hold at most 1,000 UTF-16
+code units, the live event's caps. Text is cut on a code-point boundary.
+`truncated` is `true` when the runner reported more than 50 items; the live
+event has no such flag. Runners that report `activity.content.count` in
+`agent_turn_activity` count all valid checklist items, including those past 50.
+
+It requires the bearer token when `AUTH_TOKEN` is set and answers `404` for an
+unknown session. A backend that predates the route also answers `404`, so a
+client that knows the session exists treats that as no stored checklists.
+
+### Turn suggestions
+
+A turn suggestion is one next step the agent offers the person when its turn
+finishes. The agent leaves it by calling the `suggest_next_step` tool during
+the turn. The assistant's reply is stored and streamed as before, and the
+suggestion travels separately through this read and its event. A session has
+at most one.
+
+```text
+GET /api/agent-sessions/:sessionId/suggestion
+```
+
+```json
+{
+  "schemaVersion": 1,
+  "suggestion": {
+    "id": "0b0f6f0e-6a53-4a6e-9a43-6f3f3a1f8f1d",
+    "sessionId": "agent-session-1",
+    "turnId": "agent-turn-7",
+    "createdAt": "2026-11-29T03:15:20.000Z",
+    "source": "agent_tool",
+    "question": "Run the full test suite?",
+    "options": [
+      { "label": "Run tests", "message": "Run the full test suite and fix what fails." },
+      { "label": "Skip", "message": "Skip the tests and open the pull request." }
+    ],
+    "draft": "Now update the changelog."
+  }
+}
+```
+
+`suggestion` is `null` when the session has none. The payload decides the
+presentation. `options` asks for a card with one button per option, and
+`question` is its heading. `draft` asks for text offered in the empty
+composer. A suggestion carries `options`, `draft`, or both. `question` is
+present exactly when `options` is. `source` is an open string that names the
+producer, `agent_tool` today. Clients ignore fields and `source` values they
+do not know.
+
+| Field | Bounds |
+| --- | --- |
+| `question` | 1 to 100 UTF-16 code units, one line |
+| `options` | 1 or 2 entries with distinct labels |
+| `options[].label` | 1 to 24 code units, one line |
+| `options[].message` | 1 to 200 code units, may contain `\n` |
+| `draft` | 1 to 500 code units, may contain `\n` |
+
+Every string is trimmed first, so the bounds apply to the trimmed text, and
+none is empty after trimming. None contains a control character
+other than `\n`, a Unicode line or paragraph separator, or a bidirectional
+override or isolate. The tool refuses input outside these bounds with one
+sentence that names the broken bound, and records nothing.
+
+The backend holds a tool call's payload while its turn runs, and the last
+call in a turn wins. It publishes the suggestion only when that turn
+succeeds. A failed or cancelled turn drops it. The suggestion clears when the
+session's next turn starts, including a runner-started background turn, and
+when the person dismisses it. It lives in memory only, so a backend restart
+loses it, and deleting the session drops it.
+
+```text
+POST /api/agent-sessions/:sessionId/suggestion/dismiss
+```
+
+```json
+{ "suggestionId": "0b0f6f0e-6a53-4a6e-9a43-6f3f3a1f8f1d" }
+```
+
+The response is `{ "schemaVersion": 1, "suggestion": null }`. Dismissing the
+current id clears it for every client. Any other id changes nothing and still
+succeeds, so a client that raced the next turn needs no special case. A
+malformed body is `400`.
+
+Both routes require the bearer token when `AUTH_TOKEN` is set and answer
+`404` for an unknown session. A backend that predates the routes also answers
+`404`, so a client that knows the session exists treats that as no
+suggestion.
+
+`agent_suggestion_changed` is broadcast when a suggestion is published or
+cleared:
+
+```json
+{ "schemaVersion": 1, "sessionId": "agent-session-1", "suggestionId": "0b0f6f0e-6a53-4a6e-9a43-6f3f3a1f8f1d" }
+```
+
+`suggestionId` is `null` for a clear. The event carries ids only. A client
+rereads the route on an id and clears locally on `null`. On a succeeded turn
+the backend publishes it before `agent_turn_succeeded`, and clients must not
+depend on that order: show a card only when its `turnId` names a turn that is
+no longer running. The event is not written to the audit log.
+
+Accepting a draft or tapping a button uses no new route. The client sends the
+text through the normal turn route as the person's message, so it appears in
+the transcript like a typed one. The backend never sends a suggestion by
+itself.
+
+The tier-1 managed setting `global.turnSuggestionsEnabled`, env
+`TURN_SUGGESTIONS_ENABLED`, defaults on. Off, new threads are not offered the
+tool, the read returns `suggestion: null`, and nothing is published. Which
+threads are offered the tool is in the
+[runners guide](../engineering/RUNNERS.md#turn-suggestion-tool), and the
+trust rules are in
+[trust and safety](../safety/TRUST_AND_SAFETY.md#turn-suggestions).
 
 ### Child threads
 
@@ -3952,6 +4108,7 @@ authenticated, workspace-scoped protocols. The server sends an initial
 - `agent_permission_resolved`
 - `agent_question_resolved`
 - `agent_plan_changed` (metadata only; see [Thread plans](#thread-plans))
+- `agent_suggestion_changed` (ids only, not audited; see [Turn suggestions](#turn-suggestions))
 - `agent_background_tasks_changed` (live only; see [Background tasks](#background-tasks))
 - `agent_child_changed` (ids only, durable; see [Child threads](#child-threads))
 - `agent_tool_app_called` carries `{sessionId, workspaceId, artifactId, serverName, toolName, outcome, durationMs, audit}` for each tool view call (see [Session reads](#session-reads)). `outcome` is `called`, `unavailable`, `unknown_tool`, `failed` or `result_too_large`. `audit` repeats the names, outcome and duration with `argumentsSha256`, a digest of the arguments. Neither carries the arguments, the result or a failed call's error text; the view gets that text in its `502` response. The durable audit log keeps it.

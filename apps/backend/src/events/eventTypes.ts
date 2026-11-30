@@ -18,6 +18,7 @@ export type AgentRoomEventType =
   | "agent_permission_resolved"
   | "agent_question_resolved"
   | "agent_plan_changed"
+  | "agent_suggestion_changed"
   | "agent_background_tasks_changed"
   | "agent_tool_app_called"
   | "agent_child_changed"
@@ -189,6 +190,18 @@ export interface AgentPlanChangedPayload {
   sessionId: string;
   planId: string;
   revision: number;
+}
+
+// Emitted when a session's turn suggestion is published or cleared: a turn
+// succeeded with one pending, the next turn started, or the person dismissed
+// it. Ids only, like the plan event: the question, button messages, and draft
+// are model-authored and never ride this ungated broadcast. Clients reread
+// `GET /api/agent-sessions/:id/suggestion`, or clear locally on a null id.
+export interface AgentSuggestionChangedPayload {
+  schemaVersion: 1;
+  sessionId: string;
+  /** Null when the suggestion was cleared. */
+  suggestionId: string | null;
 }
 
 // Emitted for each fixed mutating Git operation on a registered workspace.

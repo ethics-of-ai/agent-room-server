@@ -406,7 +406,11 @@ type DurableAgentSessionMigration = (document: Record<string, unknown>) => Recor
  */
 const MIGRATIONS: Readonly<Record<number, DurableAgentSessionMigration>> = {
   // v2 adds the thread plan and its mutation receipts beside the session.
-  1: (document) => ({ ...document, schemaVersion: 2, plan: null, planMutationReceipts: [] })
+  1: (document) => ({ ...document, schemaVersion: 2, plan: null, planMutationReceipts: [] }),
+  // v3 adds each turn's optional checklist. A v2 turn has none, so only the
+  // version moves; the bump keeps an older build from loading and rewriting
+  // the document without the checklists.
+  2: (document) => ({ ...document, schemaVersion: 3 })
 };
 
 /**

@@ -11,6 +11,7 @@ import { AsyncEventQueue } from "../src/runner/shared/AsyncEventQueue";
 import type { ClaudeCodeCanUseTool, ClaudeCodeQuery, ClaudeCodeQueryFunction } from "../src/runner/claudeCode/sdk";
 import type { ServiceConfig } from "../src/domain/models";
 import type { AgentRunnerEvent } from "../src/runner/AgentRunner";
+import { loadMcpServer } from "./support/claudeMcpServer";
 
 const config = async (overrides: Partial<ServiceConfig> = {}): Promise<ServiceConfig> => {
   const root = await mkdtemp(join(tmpdir(), "agentroom-claude-questions-"));
@@ -166,7 +167,7 @@ describe("ClaudeCodeRunner clarifying questions", () => {
   it("holds AskUserQuestion open for a human answer and writes it back as the tool's input", async () => {
     const serviceConfig = await config();
     const h = harness();
-    const runner = new ClaudeCodeRunner(serviceConfig, { loadQuery: h.loadQuery });
+    const runner = new ClaudeCodeRunner(serviceConfig, { loadMcpServer, loadQuery: h.loadQuery });
     const events: AgentRunnerEvent[] = [];
     const run = (async () => {
       for await (const event of runner.run({
@@ -239,7 +240,7 @@ describe("ClaudeCodeRunner clarifying questions", () => {
   it("refuses every other tool with the CLI's own headless wording, so the posture is unchanged", async () => {
     const serviceConfig = await config();
     const h = harness({ toolName: "Write", input: { file_path: "/tmp/x", content: "hello" } });
-    const runner = new ClaudeCodeRunner(serviceConfig, { loadQuery: h.loadQuery });
+    const runner = new ClaudeCodeRunner(serviceConfig, { loadMcpServer, loadQuery: h.loadQuery });
     const events: AgentRunnerEvent[] = [];
     for await (const event of runner.run({
       runId: "turn-w",
@@ -257,7 +258,7 @@ describe("ClaudeCodeRunner clarifying questions", () => {
   it("answers nothing after the bounded wait and tells the model why", async () => {
     const serviceConfig = await config();
     const h = harness();
-    const runner = new ClaudeCodeRunner(serviceConfig, { loadQuery: h.loadQuery, questionTimeoutMs: 30 });
+    const runner = new ClaudeCodeRunner(serviceConfig, { loadMcpServer, loadQuery: h.loadQuery, questionTimeoutMs: 30 });
     const events: AgentRunnerEvent[] = [];
     for await (const event of runner.run({
       runId: "turn-t",
@@ -278,7 +279,7 @@ describe("ClaudeCodeRunner clarifying questions", () => {
   it("cancels the wait when the turn is interrupted", async () => {
     const serviceConfig = await config();
     const h = harness();
-    const runner = new ClaudeCodeRunner(serviceConfig, { loadQuery: h.loadQuery });
+    const runner = new ClaudeCodeRunner(serviceConfig, { loadMcpServer, loadQuery: h.loadQuery });
     const events: AgentRunnerEvent[] = [];
     const run = (async () => {
       for await (const event of runner.run({
@@ -304,7 +305,7 @@ describe("ClaudeCodeRunner clarifying questions", () => {
     const enabledHarness = harness();
     // The scripted query asks and nobody answers here; a short clock keeps the
     // turn from waiting the full default.
-    const enabledRunner = new ClaudeCodeRunner(enabled, { loadQuery: enabledHarness.loadQuery, questionTimeoutMs: 30 });
+    const enabledRunner = new ClaudeCodeRunner(enabled, { loadMcpServer, loadQuery: enabledHarness.loadQuery, questionTimeoutMs: 30 });
     await enabledRunner.getCapabilities();
     expect(enabledHarness.queries[0].options.canUseTool).toBeUndefined();
     for await (const _event of enabledRunner.run({
@@ -320,7 +321,7 @@ describe("ClaudeCodeRunner clarifying questions", () => {
 
     const disabled = await config({ clarifyingQuestionsEnabled: false });
     const disabledHarness = harness();
-    const disabledRunner = new ClaudeCodeRunner(disabled, { loadQuery: disabledHarness.loadQuery });
+    const disabledRunner = new ClaudeCodeRunner(disabled, { loadMcpServer, loadQuery: disabledHarness.loadQuery });
     const events: AgentRunnerEvent[] = [];
     for await (const event of disabledRunner.run({
       runId: "turn-d",

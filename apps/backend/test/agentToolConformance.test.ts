@@ -7,7 +7,6 @@ import type { AgentToolHandler } from "../src/agentTools/dispatch";
 import type { ServiceConfig } from "../src/domain/models";
 import type { AgentRunner, AgentRunnerEvent } from "../src/runner/AgentRunner";
 import { ClaudeCodeRunner } from "../src/runner/claudeCode/ClaudeCodeRunner";
-import type { ClaudeCodeMcpServerFactory } from "../src/runner/claudeCode/sdk";
 import { CodexAppServerRunner } from "../src/runner/codex/CodexAppServerRunner";
 import { CursorSdkRunner } from "../src/runner/cursor/CursorSdkRunner";
 import { DeepSeekHarnessRunner } from "../src/runner/deepseek/DeepSeekHarnessRunner";
@@ -16,6 +15,7 @@ import { ChildTurnTools } from "../src/children/agent/childTools";
 import { childToolDefinitions } from "../src/children/agent/childToolContract";
 import { CHILD_TOOL_IDS } from "../src/domain/childThreads";
 import type { AgentSession } from "../src/domain/models";
+import { loadMcpServer } from "./support/claudeMcpServer";
 import { memoryPlanWriter, planService } from "./support/planServiceHarness";
 import { PROBE_TOOL_LOGICAL_ID, PROBE_TOOL_NAME } from "./support/probeAgentTool";
 import {
@@ -87,7 +87,7 @@ const fixtures: Fixture[] = [
       // The real SDK's in-process MCP server, served to a fake child.
       const runner = new ClaudeCodeRunner(config, {
         loadQuery: async () => fakeClaudeToolQuery(record),
-        loadMcpServer: async () => (await import("@anthropic-ai/claude-agent-sdk")).createSdkMcpServer as unknown as ClaudeCodeMcpServerFactory
+        loadMcpServer
       });
       const systemPrompts = () => record.options.map((options) => String((options.systemPrompt as { append?: string }).append ?? ""));
       return { runner, workspacePath: config.workspaceRoot, systemPrompts };
@@ -343,7 +343,7 @@ describe("Claude Code tool-use ownership", () => {
     const record = { options: [] as Array<Record<string, unknown>>, strayToolUseOnStatus: "toolu_stray" };
     const runner = new ClaudeCodeRunner(config, {
       loadQuery: async () => fakeClaudeToolQuery(record),
-      loadMcpServer: async () => (await import("@anthropic-ai/claude-agent-sdk")).createSdkMcpServer as unknown as ClaudeCodeMcpServerFactory
+      loadMcpServer
     });
     disposers.push(async () => runner.dispose?.());
     const calls: string[] = [];

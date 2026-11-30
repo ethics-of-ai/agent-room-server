@@ -91,18 +91,19 @@ environment-only and never enter that file. The macOS-only sidecar controls
 - `CODEX_APPROVAL_POLICY`: optional Codex app-server approval policy. Defaults
   to `never`, matching AgentRoom's non-interactive turn execution.
 - `CODEX_SANDBOX_MODE`: optional Codex sandbox mode. Defaults to
-  `workspace-write`.
+  `danger-full-access`, so a Codex turn can write outside the workspace,
+  commit, and reach the network. Set `workspace-write` or `read-only` to
+  confine it. Under `workspace-write` Codex cannot write `.git` metadata, so a
+  turn cannot commit or update refs.
+  In the packaged Mac app, the Runner settings **Sandbox Codex turns** toggle
+  writes `workspace-write` into the managed settings file when on and clears
+  the key when off.
 - `CODEX_WORKSPACE_NETWORK_ACCESS`: optional `true` or `false`. Defaults to
-  `false`. Set to `true` for trusted registered workspaces when turns need
-  networked Git operations such as `git fetch`, `git pull`, or `git push`.
+  `false`. It applies only under `workspace-write`. Set to `true` when
+  sandboxed turns need network access.
   The backend pins this value explicitly on Codex `thread/start`, so a
   workspace's committed `.codex/config.toml` cannot re-enable network access
   when it is off (see `docs/safety/TRUST_AND_SAFETY.md`).
-  Git operations that update refs or commit also need a sandbox mode that can
-  write `.git` metadata, such as `CODEX_SANDBOX_MODE=danger-full-access`.
-  In the packaged Mac app, the Runner settings **Allow fetch, pull, and push**
-  toggle writes sandbox mode and network access into the managed settings file
-  and the JSON-RPC app-server bootstrap is derived from them at launch.
 - `GIT_COMMAND_TIMEOUT_MS`: timeout for bounded git metadata reads.
 - `REMOTE_SETTINGS_ADMIN`: optional `true` or `false`, defaults to `false`.
   Lets paired clients change the trust-posture settings through
@@ -155,6 +156,11 @@ it supports, so those sessions disappear from its list. The files are left
 untouched, and the sessions come back when a newer build runs again. There is
 no conversion step. Copy `STATE_DIR/sessions/` before upgrading if you might
 downgrade and need those threads on the older build.
+
+Version 3 adds each turn's stored checklist, and the same rule repeats one
+step on. Version 1 and 2 documents load and are rewritten at version 3 by
+their next change. A build that predates version 3 hides every session
+changed since the upgrade until a newer build runs again.
 
 ### Downgrading after child threads
 
@@ -209,20 +215,18 @@ Clients can discover safe coding-agent controls:
 curl -sS http://127.0.0.1:8787/api/coding-agent/capabilities
 ```
 
-For trusted workspaces where AgentRoom turns should be able to fetch, pull, or
-push with the same Git credentials available to the backend process, enable
-**Allow fetch, pull, and push** in the Mac app Runner settings, then restart the
-backend sidecar. For direct backend launches, set this in
-`$AGENTROOM_HOME/config/.env` or the repo `.env`, then restart the backend:
+Codex turns have full access by default, so they can commit, fetch, pull, and
+push with the same Git credentials available to the backend process. To
+confine Codex to the workspace instead, turn on **Sandbox Codex turns** in the
+Mac app Runner settings, then restart the backend sidecar. For direct backend
+launches, set this in `$AGENTROOM_HOME/config/.env` or the repo `.env`, then
+restart the backend:
 
 ```bash
-CODEX_RUNNER_PROTOCOL=jsonrpc
-CODEX_ARGS=app-server,--listen,stdio://
-CODEX_SANDBOX_MODE=danger-full-access
-CODEX_WORKSPACE_NETWORK_ACCESS=true
+CODEX_SANDBOX_MODE=workspace-write
 ```
 
-Use SSH agent or the local Git credential helper for remote authentication.
+A sandboxed turn cannot commit or reach remotes. Use SSH agent or the local Git credential helper for remote authentication.
 For pull request creation, install and authenticate the GitHub CLI on the Mac
 host. The macOS app preserves the backend launch environment needed for SSH
 agent access and adds common developer tool paths such as `/opt/homebrew/bin`

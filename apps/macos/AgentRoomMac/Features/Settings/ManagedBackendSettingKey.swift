@@ -25,6 +25,7 @@ enum ManagedBackendSettingKey: String, CaseIterable {
     case languageCatalogEnabled
     case sceneEngineEnabled
     case clarifyingQuestionsEnabled
+    case turnSuggestionsEnabled
     case gitCommandTimeoutMs
     case gitNetworkTimeoutMs
     // Tier 2 — trust posture. Editable from these panes always; editable from a

@@ -4,7 +4,9 @@ import "../src/agentTools/questionAsk";
 import { advertisedAgentTools } from "../src/agentTools/dispatch";
 import { prepareAgentRunnerToolSet } from "../src/agentTools/runnerToolSet";
 import { ClaudeSessionTools, agentRoomServerConnected, claudeAllowedToolNames } from "../src/runner/claudeCode/agentTools";
+import { CLAUDE_CODE_CHECKLIST_TOOL_REJECTION, CLAUDE_CODE_CHECKLIST_TOOL_RESULT, CLAUDE_CODE_CHECKLIST_TOOL_SPEC } from "../src/runner/claudeCode/checklistTool";
 import type { ClaudeCodeMcpServerFactory, ClaudeCodeQuery } from "../src/runner/claudeCode/sdk";
+import { loadMcpServer } from "./support/claudeMcpServer";
 
 /**
  * The Claude Code AgentRoom tool server (`runner/claudeCode/agentTools.ts`),
@@ -20,9 +22,6 @@ import type { ClaudeCodeMcpServerFactory, ClaudeCodeQuery } from "../src/runner/
  */
 
 const TOOL_USE_META = "claudecode/toolUseId";
-
-const loadFactory = async (): Promise<ClaudeCodeMcpServerFactory> =>
-  (await import("@anthropic-ai/claude-agent-sdk")).createSdkMcpServer as unknown as ClaudeCodeMcpServerFactory;
 
 /** The assistant message that announces one tool use on the stream. */
 const toolUseMessage = (id: string, name = "transport_probe") => ({
@@ -102,25 +101,46 @@ const textOf = (reply: Record<string, any>): string => reply.result.content[0].t
 
 async function sessionTools(): Promise<ClaudeSessionTools> {
   registerProbe();
-  return new ClaudeSessionTools(await loadFactory(), advertisedAgentTools(["questions.ask", probeLogicalId]));
+  return new ClaudeSessionTools(await loadMcpServer(), advertisedAgentTools(["questions.ask", probeLogicalId]));
 }
 
 describe("Claude Code AgentRoom tool server (SDK 0.3.283, CLI 2.1.283)", () => {
-  it("advertises the shared catalog verbatim and pre-approves exactly its names", async () => {
+  it("advertises the checklist tool as always loaded, then the shared catalog verbatim, and pre-approves exactly their names", async () => {
     const tools = await sessionTools();
     const fixture = await connect(tools);
     const catalog = advertisedAgentTools(["questions.ask", probeLogicalId]);
     const listed = await fixture.request("tools/list", {});
-    expect(listed.result.tools).toEqual(catalog.map((entry) => ({
+    const [checklist, ...shared] = listed.result.tools;
+    expect(checklist).toEqual(CLAUDE_CODE_CHECKLIST_TOOL_SPEC);
+    expect(checklist._meta).toEqual({ "anthropic/alwaysLoad": true });
+    expect(shared).toEqual(catalog.map((entry) => ({
       name: entry.name,
       description: entry.description,
       inputSchema: entry.inputSchema
     })));
-    expect(tools.queryOptions().allowedTools).toEqual(claudeAllowedToolNames(["ask_user_question", "transport_probe"]));
+    expect(tools.queryOptions().allowedTools).toEqual(claudeAllowedToolNames(["update_checklist", "ask_user_question", "transport_probe"]));
+    expect(tools.allows("mcp__agentroom__update_checklist")).toBe(true);
     expect(claudeAllowedToolNames(["transport_probe"])).toEqual(["mcp__agentroom__transport_probe"]);
     expect(tools.allows("mcp__agentroom__transport_probe")).toBe(true);
     expect(tools.allows("mcp__agentroom__*")).toBe(false);
     expect(tools.allows("Bash")).toBe(false);
+  });
+
+  it("serves the checklist tool with an empty catalog and acknowledges a call that no turn binds", async () => {
+    const tools = new ClaudeSessionTools(await loadMcpServer(), []);
+    const fixture = await connect(tools);
+    expect((await fixture.request("tools/list", {})).result.tools).toEqual([CLAUDE_CODE_CHECKLIST_TOOL_SPEC]);
+    expect(tools.queryOptions().allowedTools).toEqual(["mcp__agentroom__update_checklist"]);
+    // No `_meta` tool-use id and no bound turn: the checklist is read off the stream, not here.
+    const reply = await fixture.request("tools/call", { name: "update_checklist", arguments: { steps: [{ step: "Read", status: "pending" }] } });
+    expect(textOf(reply)).toBe(CLAUDE_CODE_CHECKLIST_TOOL_RESULT);
+    expect((await fixture.request("tools/call", { name: "update_checklist", arguments: { steps: [] } })).result.isError).toBeUndefined();
+    // No `steps` array: the model is told, and `checklist.ts` ignores the same call on the stream.
+    for (const args of [undefined, {}, { todos: [] }, { steps: "Read" }]) {
+      const rejected = await fixture.request("tools/call", { name: "update_checklist", ...(args ? { arguments: args } : {}) });
+      expect(textOf(rejected)).toBe(CLAUDE_CODE_CHECKLIST_TOOL_REJECTION);
+      expect(rejected.result.isError).toBe(true);
+    }
   });
 
   it("passes raw arguments to the originating turn, even when the call outruns its stream message", async () => {

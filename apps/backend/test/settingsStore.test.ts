@@ -88,7 +88,7 @@ describe("managed settings precedence", () => {
       expect(config.runnerKind).toBe("codex");
       expect(config.terminalEnabled).toBe(false);
       expect(config.terminalMaxSessions).toBe(8);
-      expect(config.codexSandboxMode).toBe("workspace-write");
+      expect(config.codexSandboxMode).toBe("danger-full-access");
       expect(config.codexWorkspaceNetworkAccess).toBe(false);
       expect(config.claudeCodePermissionMode).toBe("bypassPermissions");
       expect(config.sceneEngineEnabled).toBe(true);

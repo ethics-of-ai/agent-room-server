@@ -1,15 +1,19 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AgentAttachmentStore } from "../src/agent/AgentAttachmentStore";
 import { AgentSessionService } from "../src/agent/AgentSessionService";
 import { AgentTurnContextAssembler } from "../src/agent/AgentTurnContextAssembler";
+import { TURN_CHECKLIST_INSTRUCTION } from "../src/agent/turnChecklistReminder";
 import type { AgentSession, ServiceConfig } from "../src/domain/models";
 import { EventBus } from "../src/events/EventBus";
 import { AgentRunnerInputError, type AgentRunner, type AgentRunnerInput } from "../src/runner/AgentRunner";
+import { acpRunnerDescriptor } from "../src/runner/acp/config";
+import { registeredRunnerKinds, registerExternalRunnerDescriptors } from "../src/runner/registry";
 import { LocalWorkspaceRegistry } from "../src/workspace/LocalWorkspaceRegistry";
 import { WorkspaceExplorer } from "../src/workspace/WorkspaceExplorer";
+import { adapterConfig } from "./support/acpRunnerFixtures";
 
 const config = async (): Promise<ServiceConfig> => {
   const root = await mkdtemp(join(tmpdir(), "agentroom-turn-context-"));
@@ -27,7 +31,7 @@ const config = async (): Promise<ServiceConfig> => {
 };
 
 describe("agent turn context assembler", () => {
-  it("returns the original prompt and no input parts when no context is supplied", async () => {
+  it("sends the checklist reminder alone with the request in Codex exec mode", async () => {
     const { assembler, session } = await createAssemblerFixture();
 
     const assembled = await assembler.assemble({
@@ -36,9 +40,54 @@ describe("agent turn context assembler", () => {
     });
 
     expect(assembled).toEqual({
-      prompt: "Inspect this workspace.",
+      prompt: `${TURN_CHECKLIST_INSTRUCTION}\n\nInspect this workspace.`,
       inputParts: []
     });
+  });
+
+  it("reminds every runner on the initial request and follow-up without requiring plan tools", async () => {
+    const { assembler, session } = await createAssemblerFixture({ runnerConfig: { ...await config(), codexRunnerProtocol: "jsonrpc" } });
+    const acp = acpRunnerDescriptor(adapterConfig("/bin/echo"));
+    registerExternalRunnerDescriptors([acp]);
+    try {
+      for (const runnerKind of [...registeredRunnerKinds, acp.id]) {
+        session.runnerKind = runnerKind;
+        for (const message of ["Implement the endpoint and test it.", "Also cover the empty case."]) {
+          const { prompt } = await assembler.assemble({ session, message });
+          expect(prompt.split("\n\n").slice(-2)).toEqual(promptParts(message));
+          expect(prompt.split(TURN_CHECKLIST_INSTRUCTION)).toHaveLength(2);
+          expect(prompt).toContain("two or more distinct steps");
+          expect(prompt).toContain("not as a list in your reply");
+          expect(prompt).toContain("For a direct answer or a single action, proceed directly.");
+          expect(prompt.includes("Use mcp__agentroom__update_checklist for the checklist.")).toBe(runnerKind === "claude_code");
+          expect(prompt).not.toContain("ToolSearch");
+          expect(prompt.includes("Use update_plan")).toBe(runnerKind === "codex");
+        }
+      }
+    } finally {
+      registerExternalRunnerDescriptors([]);
+    }
+  });
+
+  it("names Claude's checklist tool whatever the operator's task-tool flag says", async () => {
+    const { assembler, session } = await createAssemblerFixture();
+    session.runnerKind = "claude_code";
+    vi.stubEnv("CLAUDE_CODE_ENABLE_TODO_TOOLS", "0");
+    try {
+      const { prompt } = await assembler.assemble({ session, message: "Continue." });
+      expect(prompt).toBe(`${TURN_CHECKLIST_INSTRUCTION} Use mcp__agentroom__update_checklist for the checklist.\n\nContinue.`);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("names no runner tool when the assembler has no runner config", async () => {
+    const { assembler, session } = await createAssemblerFixture({ runnerConfig: undefined });
+    for (const runnerKind of ["codex", "claude_code"]) {
+      session.runnerKind = runnerKind;
+      const { prompt } = await assembler.assemble({ session, message: "Continue." });
+      expect(prompt).toBe(`${TURN_CHECKLIST_INSTRUCTION}\n\nContinue.`);
+    }
   });
 
   it("prepends artifact and diagram contracts for Codex turns", async () => {
@@ -52,9 +101,7 @@ describe("agent turn context assembler", () => {
       message: "Design the checkout flow."
     });
 
-    expect(assembled.prompt).toBe(
-      "artifact contract\n\ndiagram contract\n\nDesign the checkout flow."
-    );
+    expect(assembled.prompt.split("\n\n")).toEqual(promptParts("Design the checkout flow.", "artifact contract", "diagram contract"));
   });
 
   it("leaves the diagram contract to Claude Code's system prompt", async () => {
@@ -69,7 +116,7 @@ describe("agent turn context assembler", () => {
       message: "Design the checkout flow."
     });
 
-    expect(assembled.prompt).toBe("artifact contract\n\nDesign the checkout flow.");
+    expect(assembled.prompt.split("\n\n")).toEqual(promptParts("Design the checkout flow.", "artifact contract"));
   });
 
   it("delivers the prompt-contract question instruction only to DeepSeek", async () => {
@@ -84,8 +131,8 @@ describe("agent turn context assembler", () => {
 
     expect(deepseek.prompt).toContain("<agentroom-question>");
     expect(deepseek.prompt).toContain("\n\nPlan this work.");
-    expect(codex.prompt).toBe("Plan this work.");
-    expect(claudeCode.prompt).toBe("Plan this work.");
+    expect(codex.prompt.split("\n\n")).toEqual(promptParts("Plan this work."));
+    expect(claudeCode.prompt.split("\n\n")).toEqual(promptParts("Plan this work."));
   });
 
   it("omits the prompt-contract question instruction when the channel is disabled", async () => {
@@ -94,14 +141,24 @@ describe("agent turn context assembler", () => {
 
     const assembled = await fixture.assembler.assemble({ session: fixture.session, message: "Plan this work." });
 
-    expect(assembled.prompt).toBe("Plan this work.");
+    expect(assembled.prompt.split("\n\n")).toEqual(promptParts("Plan this work."));
   });
 
   it("omits the legacy instruction when the descriptor selects native DeepSeek questions", async () => {
     const fixture = await createAssemblerFixture({ runnerConfig: { ...await config(), deepseekCompositionMode: "managed" } });
     fixture.session.runnerKind = "deepseek";
     const assembled = await fixture.assembler.assemble({ session: fixture.session, message: "Plan this work." });
-    expect(assembled.prompt).toBe("Plan this work.");
+    expect(assembled.prompt.split("\n\n")).toEqual(promptParts("Plan this work."));
+  });
+
+  it("names todo_write for a managed DeepSeek graph and keeps a custom graph's reminder generic", async () => {
+    const hint = "Use todo_write for the checklist.";
+    for (const mode of ["managed", "custom"] as const) {
+      const fixture = await createAssemblerFixture({ runnerConfig: { ...await config(), deepseekCompositionMode: mode } });
+      fixture.session.runnerKind = "deepseek";
+      const { prompt } = await fixture.assembler.assemble({ session: fixture.session, message: "Implement and test it." });
+      expect(prompt.includes(hint)).toBe(mode === "managed");
+    }
   });
 
   it("appends the human-edit summary after the standing diagram contract", async () => {
@@ -112,9 +169,7 @@ describe("agent turn context assembler", () => {
 
     const assembled = await assembler.assemble({ session, message: "Update the diagram." });
 
-    expect(assembled.prompt).toBe(
-      "diagram contract\n\nhuman moved orders\n\nUpdate the diagram."
-    );
+    expect(assembled.prompt.split("\n\n")).toEqual(promptParts("Update the diagram.", "diagram contract", "human moved orders"));
   });
 
   it("delivers the human-edit summary per turn to Claude Code, whose contract is a system prompt", async () => {
@@ -128,7 +183,7 @@ describe("agent turn context assembler", () => {
 
     // The stable contract stays in the SDK system prompt; the volatile summary
     // cannot live there, so it arrives with the next accepted turn.
-    expect(assembled.prompt).toBe("human moved orders\n\nUpdate the diagram.");
+    expect(assembled.prompt.split("\n\n")).toEqual(promptParts("Update the diagram.", "human moved orders"));
   });
 
   it("orders render feedback after the contract and before the human-edit summary", async () => {
@@ -140,9 +195,9 @@ describe("agent turn context assembler", () => {
 
     const assembled = await assembler.assemble({ session, message: "Update the diagram." });
 
-    expect(assembled.prompt).toBe(
-      "diagram contract\n\nyour diagram rendered with warnings\n\nhuman moved orders\n\nUpdate the diagram."
-    );
+    expect(assembled.prompt.split("\n\n")).toEqual(promptParts(
+      "Update the diagram.", "diagram contract", "your diagram rendered with warnings", "human moved orders"
+    ));
   });
 
   it("delivers render feedback per turn to Claude Code, whose contract is a system prompt", async () => {
@@ -154,7 +209,7 @@ describe("agent turn context assembler", () => {
 
     const assembled = await assembler.assemble({ session, message: "Update the diagram." });
 
-    expect(assembled.prompt).toBe("your diagram rendered with warnings\n\nUpdate the diagram.");
+    expect(assembled.prompt.split("\n\n")).toEqual(promptParts("Update the diagram.", "your diagram rendered with warnings"));
   });
 
   it("acknowledges both volatile summaries through one acknowledgePromptContext", async () => {
@@ -190,7 +245,7 @@ describe("agent turn context assembler", () => {
 
     const assembled = await assembler.assemble({ session, message: "Update the diagram." });
 
-    expect(assembled.prompt).toBe("Update the diagram.");
+    expect(assembled.prompt.split("\n\n")).toEqual(promptParts("Update the diagram."));
   });
 
   it("does not acknowledge a human-edit summary when runner input validation rejects the turn", async () => {
@@ -269,7 +324,7 @@ describe("agent turn context assembler", () => {
       context: { attachments: [attachment.id] }
     });
 
-    expect(assembled.prompt).toBe("Use this image.");
+    expect(assembled.prompt.split("\n\n")).toEqual(promptParts("Use this image."));
     expect(assembled.inputParts).toEqual([
       {
         type: "localImage",
@@ -289,7 +344,7 @@ describe("agent turn context assembler", () => {
       context: { sketch }
     });
 
-    expect(assembled.prompt).toBe("Adjust the selection.");
+    expect(assembled.prompt.split("\n\n")).toEqual(promptParts("Adjust the selection."));
     expect(assembled.messageContext).toBeUndefined();
   });
 
@@ -327,6 +382,7 @@ describe("agent turn context assembler", () => {
     await waitForSession(service, session.id, "idle");
 
     expect(runnerInputs[0].prompt).toContain("User selected workspace context:");
+    expect(runnerInputs[0].prompt).toContain(TURN_CHECKLIST_INSTRUCTION);
     expect(runnerInputs[0].prompt).toContain("# AgentRoom");
     expect(service.listSessionMessages(session.id)?.[0]).toMatchObject({
       role: "user",
@@ -334,6 +390,10 @@ describe("agent turn context assembler", () => {
     });
   });
 });
+
+function promptParts(message: string, ...instructions: string[]) {
+  return [...instructions, expect.stringContaining(TURN_CHECKLIST_INSTRUCTION), message];
+}
 
 async function createAssemblerFixture(instructions: {
   artifactInstruction?: string;
@@ -381,6 +441,7 @@ async function createAssemblerFixture(instructions: {
   const assembler = new AgentTurnContextAssembler({
     workspaceExplorer: new WorkspaceExplorer(registry),
     attachments,
+    runnerConfig: serviceConfig,
     ...instructions
   });
   return {

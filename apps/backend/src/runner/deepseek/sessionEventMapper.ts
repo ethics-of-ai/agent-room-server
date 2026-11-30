@@ -2,6 +2,7 @@ import type { AgentRunnerActivity, AgentRunnerEvent, RunnerMetadata } from "../A
 import { agentToolByName } from "../../agentTools/catalog";
 import "../../agentTools/questionAsk";
 import { compactDisplayText, displayTextValue } from "../shared/displayText";
+import { CHECKLIST_UPDATED_TITLE, countedChecklistSteps } from "../shared/checklistSteps";
 import { labelFromIdentifier } from "../shared/jsonValues";
 import {
   assistantMessageDataSchema,
@@ -160,16 +161,13 @@ export function mapDeepSeekSessionEvent(
     case "todo/write": {
       const data = todoWriteDataSchema.safeParse(event.data);
       if (!data.success) return { events: [] };
-      const steps = data.data.todos.map((todo) => ({
-        step: todo.content,
-        status: todo.status ?? "pending"
-      }));
+      const { steps, count } = countedChecklistSteps("deepseek", data.data.todos, ["content"]);
       return {
         events: [
           activityEvent({
             kind: "deepseek_todo_write",
-            title: "Plan updated",
-            content: { count: steps.length },
+            title: CHECKLIST_UPDATED_TITLE,
+            content: { count },
             canonical: { kind: "plan_updated", steps },
             runner
           })

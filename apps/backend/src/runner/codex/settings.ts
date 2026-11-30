@@ -1,4 +1,5 @@
 import type { CodingAgentTurnSettings, ServiceConfig } from "../../domain/models";
+import { defaultCodexSandboxMode } from "../../domain/runnerDefaults";
 import { logger } from "../../logging/logger";
 import type { AgentRunnerInput } from "../AgentRunner";
 
@@ -49,6 +50,20 @@ export function jsonRpcArgs(args: string[]): string[] {
   return APP_SERVER_ARGS;
 }
 
+/** Whether this config runs Codex over app-server JSON-RPC, the default, rather than `exec`. */
+export function codexUsesJsonRpc(config: ServiceConfig): boolean {
+  return (config.codexRunnerProtocol ?? "jsonrpc") === "jsonrpc";
+}
+
+/**
+ * The checklist tool the turn checklist reminder names. Only app-server threads
+ * get `update_plan` (pinned in `thread/start`), and `exec` output maps no
+ * checklist events, so exec turns get the generic reminder alone.
+ */
+export function codexChecklistToolName(config: ServiceConfig): string | undefined {
+  return codexUsesJsonRpc(config) ? "update_plan" : undefined;
+}
+
 export function effectiveSettings(config: ServiceConfig, settings: CodingAgentTurnSettings | undefined): CodingAgentTurnSettings {
   return {
     model: settings?.model ?? config.codexModel,
@@ -71,7 +86,7 @@ export const CODEX_BACKGROUND_DELEGATION_INSTRUCTIONS =
   "When the user asks for work to run in the background or as a background task, treat that as an explicit request to delegate: start a subagent with spawn_agent for that work, do not wait for it, and tell the user it is running.";
 
 export function jsonRpcRuntimeSettings(config: ServiceConfig): Record<string, unknown> {
-  const sandbox = config.codexSandboxMode ?? "workspace-write";
+  const sandbox = config.codexSandboxMode ?? defaultCodexSandboxMode;
   const runtimeConfig = jsonRpcRuntimeConfig(config);
   return {
     approvalPolicy: config.codexApprovalPolicy ?? "never",
@@ -138,9 +153,13 @@ export function codexDisplayServiceTier(value: string | undefined): string | und
 // the operator's global Codex config (verified against codex-cli 0.149: the
 // tool is offered with these two keys set per thread and reported "unavailable
 // in Default mode" without them).
+//
+// The `update_plan` tool, the source of the turn checklist. codex-cli 0.171
+// offers an app-server thread no `update_plan` unless `tools.update_plan` is
+// enabled; it expects a table, and a bare boolean fails thread/start.
 function jsonRpcRuntimeConfig(config: ServiceConfig): Record<string, unknown> | undefined {
   const runtimeConfig: Record<string, unknown> = {};
-  if ((config.codexSandboxMode ?? "workspace-write") === "workspace-write") {
+  if ((config.codexSandboxMode ?? defaultCodexSandboxMode) === "workspace-write") {
     runtimeConfig.sandbox_workspace_write = {
       network_access: config.codexWorkspaceNetworkAccess ?? false
     };
@@ -149,7 +168,10 @@ function jsonRpcRuntimeConfig(config: ServiceConfig): Record<string, unknown> | 
   // Pin both sides of Codex's gate in either state. Omitting them while the
   // AgentRoom kill switch is off would let a user-global Codex config turn the
   // tool back on inside this thread.
-  runtimeConfig.tools = { experimental_request_user_input: { enabled: clarifyingQuestionsEnabled } };
+  runtimeConfig.tools = {
+    experimental_request_user_input: { enabled: clarifyingQuestionsEnabled },
+    update_plan: { enabled: true }
+  };
   runtimeConfig.features = { default_mode_request_user_input: clarifyingQuestionsEnabled };
   return Object.keys(runtimeConfig).length > 0 ? runtimeConfig : undefined;
 }

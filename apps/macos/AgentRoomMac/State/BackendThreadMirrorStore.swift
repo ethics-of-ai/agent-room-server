@@ -6,7 +6,17 @@ import Observation
 final class BackendThreadMirrorStore {
     private(set) var status: StatusSnapshot?
     private(set) var sessions: [AgentSession] = []
-    private(set) var messagesBySessionID: [String: [AgentSessionMessage]] = [:]
+    private let messageRead = ThreadTranscriptRead<[AgentSessionMessage]>()
+    private let checklistRead = ThreadTranscriptRead<[TurnChecklist]>()
+    var messagesBySessionID: [String: [AgentSessionMessage]] { messageRead.valuesBySessionID }
+    /// Each turn's stored checklist, read beside the transcript. The read
+    /// includes a running turn's current checklist, so no live merge is needed.
+    var checklistsBySessionID: [String: [TurnChecklist]] { checklistRead.valuesBySessionID }
+    /// The selected thread's plan, for the Plan tab.
+    private let planStore = SelectedThreadPlanStore()
+    var selectedPlanState: ThreadPlanLoadState? {
+        selectedSession?.id == planStore.sessionId ? planStore.state : nil
+    }
     private(set) var isRefreshing = false
     private(set) var lastError: String?
     private(set) var lastRefreshedAt: Date?
@@ -14,11 +24,14 @@ final class BackendThreadMirrorStore {
     private var selection = ThreadSelectionState()
     var selectedSessionID: String? {
         get { selection.id }
-        set { selection.select(newValue) }
+        set {
+            guard let newValue, newValue != selection.id else { return }
+            selection.select(newValue)
+            messageRead.resetSelection()
+            checklistRead.resetSelection()
+        }
     }
-    /// `updatedAt:status` of a session at its last transcript fetch, used to
-    /// skip refetching an unchanged idle session's messages on every poll tick.
-    private var messagesSyncKeyBySessionID: [String: String] = [:]
+    @ObservationIgnored private var pollingResumed = false
 
     var selectedSession: AgentSession? {
         guard let selectedSessionID else {
@@ -27,11 +40,27 @@ final class BackendThreadMirrorStore {
         return sessions.first { $0.id == selectedSessionID }
     }
 
-    var selectedMessages: [AgentSessionMessage] {
+    /// The selected thread's transcript rows: messages, each turn's checklist
+    /// after its last message.
+    var selectedTranscriptRows: [ThreadTranscriptRow] {
         guard let selectedSessionID else {
             return []
         }
-        return messagesBySessionID[selectedSessionID] ?? []
+        return ThreadTranscriptRow.rows(
+            messages: messagesBySessionID[selectedSessionID] ?? [],
+            checklists: checklistsBySessionID[selectedSessionID] ?? []
+        )
+    }
+
+    /// What the transcript needs to draw the selected thread's checklists:
+    /// which turn is running and which works a thread plan step.
+    var selectedTurnChecklists: ThreadTurnChecklists {
+        let session = selectedSession
+        return ThreadTurnChecklists(
+            checklists: session.flatMap { checklistsBySessionID[$0.id] } ?? [],
+            runningTurnId: session?.threadIsRunning == true ? session?.activeTurnId : nil,
+            plan: selectedPlanState?.plan
+        )
     }
 
     var selectedEvents: [AgentRoomEvent] {
@@ -66,6 +95,7 @@ final class BackendThreadMirrorStore {
     }
 
     func runPolling(using makeClient: @MainActor @escaping () -> APIClient) async {
+        pollingResumed = true
         await refresh(using: makeClient())
         while !Task.isCancelled {
             do {
@@ -84,11 +114,13 @@ final class BackendThreadMirrorStore {
 
         isRefreshing = true
         defer { isRefreshing = false }
+        let reconnected = lastError != nil
 
         do {
             async let statusTask: StatusSnapshot = client.fetchStatus()
             async let sessionsTask: AgentSessionListResponse = client.fetchAgentSessions()
             let (loadedStatus, sessionResponse) = try await (statusTask, sessionsTask)
+            guard !Task.isCancelled else { return }
             // Assign only on change: an unconditional assignment fires
             // observation on every 3 s tick even when the backend is idle,
             // re-rendering every card that reads these.
@@ -105,19 +137,23 @@ final class BackendThreadMirrorStore {
                 lastError = nil
             }
 
-            if let selectedSessionID, selectedSession != nil {
-                await refreshMessagesIfStale(for: selectedSessionID, using: client)
-            }
+            let needsPlanRead = pollingResumed || reconnected
+            pollingResumed = false
+            await refreshSelectedThread(using: client, forcePlanRead: needsPlanRead)
         } catch {
+            guard !Task.isCancelled else { return }
             lastError = error.localizedDescription
         }
     }
 
-    func refreshSelectedMessages(using client: APIClient) async {
-        guard let selectedSessionID, selectedSession != nil else {
-            return
+    func refreshSelectedThread(using client: APIClient, forcePlanRead: Bool = false) async {
+        let session = selectedSession
+        async let messages: Void = refreshMessages(for: session?.id, using: client)
+        async let checklists: Void = refreshChecklists(for: session?.id, using: client)
+        await planStore.sync(session: session, events: status?.recentEvents ?? [], forceRead: forcePlanRead) {
+            try await client.fetchAgentSessionPlan(sessionId: $0)
         }
-        await refreshMessages(for: selectedSessionID, using: client)
+        _ = await (messages, checklists)
     }
 
     func cancelSelectedSession(using client: APIClient) async {
@@ -142,38 +178,20 @@ final class BackendThreadMirrorStore {
         cancellingSessionIDs.contains(session.id)
     }
 
-    /// Poll-path transcript refresh. An idle session's transcript cannot have
-    /// changed since the last poll, so the full message fetch + decode is
-    /// skipped unless the session is running, its `updatedAt` moved, or its
-    /// messages were never loaded.
-    private func refreshMessagesIfStale(for sessionID: String, using client: APIClient) async {
-        let session = sessions.first { $0.id == sessionID }
-        let syncKey = "\(session?.updatedAt ?? ""):\(session?.status ?? "")"
-        let isRunning = session?.threadIsRunning ?? false
-        guard isRunning
-            || messagesBySessionID[sessionID] == nil
-            || messagesSyncKeyBySessionID[sessionID] != syncKey else {
-            return
-        }
-        if await refreshMessages(for: sessionID, using: client) {
-            messagesSyncKeyBySessionID[sessionID] = syncKey
+    private func refreshMessages(for id: String?, using client: APIClient) async {
+        guard let id else { return }
+        await messageRead.refresh(for: id, selection: { selectedSession }) {
+            try await client.fetchAgentSessionMessages(sessionId: id).messages
+        } didRead: { error in
+            let message = error?.localizedDescription
+            if lastError != message { lastError = message }
         }
     }
 
-    @discardableResult
-    private func refreshMessages(for sessionID: String, using client: APIClient) async -> Bool {
-        do {
-            let response = try await client.fetchAgentSessionMessages(sessionId: sessionID)
-            if messagesBySessionID[sessionID] != response.messages {
-                messagesBySessionID[sessionID] = response.messages
-            }
-            if lastError != nil {
-                lastError = nil
-            }
-            return true
-        } catch {
-            lastError = error.localizedDescription
-            return false
+    private func refreshChecklists(for id: String?, using client: APIClient) async {
+        guard let id else { return }
+        await checklistRead.refresh(for: id, selection: { selectedSession }) {
+            try await client.fetchAgentSessionChecklists(sessionId: id)
         }
     }
 

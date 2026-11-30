@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { AgentSessionService } from "../src/agent/AgentSessionService";
 import { AgentTurnContextAssembler } from "../src/agent/AgentTurnContextAssembler";
+import { TURN_CHECKLIST_INSTRUCTION } from "../src/agent/turnChecklistReminder";
 import { EventBus } from "../src/events/EventBus";
 import type { AgentRunner } from "../src/runner/AgentRunner";
 import { buildServer } from "../src/server";
@@ -28,8 +29,7 @@ import {
 
 describe("agent sessions", () => {
   it("runs a turn through the configured Codex runner and records streamed output", async () => {
-    // Disable standing prompt channels so this runner-echo test isolates the
-    // user message; artifact and diagram delivery have dedicated coverage.
+    // Turn off the optional contracts so the echo contains only the checklist reminder and request.
     const serviceConfig = await config({ artifactsEnabled: false, sceneEngineEnabled: false });
     const selectedDirectory = await mkdtemp(join(tmpdir(), "agentroom-agent-workspace-"));
     await mkdir(join(selectedDirectory, ".git"));
@@ -58,7 +58,8 @@ describe("agent sessions", () => {
 
     const completed = await waitForSession(app, session.json().session.id, "idle");
     expect(completed.turnCount).toBe(1);
-    expect(completed.lastMessage).toContain("codex heard: hello from visionOS");
+    const echo = `codex heard: ${TURN_CHECKLIST_INSTRUCTION}\n\nhello from visionOS`;
+    expect(completed.lastMessage).toContain(echo);
 
     const messages = await app.inject({
       method: "GET",
@@ -79,7 +80,7 @@ describe("agent sessions", () => {
         sessionId: session.json().session.id,
         turnId: turn.json().turn.id,
         role: "assistant",
-        content: expect.stringContaining("codex heard: hello from visionOS"),
+        content: expect.stringContaining(echo),
         status: "succeeded"
       })
     ]);

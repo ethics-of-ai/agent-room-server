@@ -2,7 +2,8 @@ import type { AgentRunnerEvent, RunnerMetadata } from "../AgentRunner";
 import { arrayValue, booleanValue, nonnegativeIntegerValue, objectValue, positiveIntegerValue, stringValue } from "../shared/jsonValues";
 import { compactDisplayText } from "../shared/displayText";
 import { isAgentRoomToolName } from "../shared/agentToolPrivacy";
-import { CLAUDE_CODE_AGENTROOM_TOOL_PREFIX } from "./agentTools";
+import { UPDATE_CHECKLIST_TOOL_TITLE } from "../shared/checklistSteps";
+import { CLAUDE_CODE_AGENTROOM_TOOL_PREFIX, CLAUDE_CODE_CHECKLIST_TOOL_USE_NAME } from "./agentTools";
 
 export interface ClaudeCodeToolUseDisplay {
   title: string;
@@ -415,6 +416,7 @@ function contextWindowFromModelUsage(value: unknown): number | undefined {
 }
 
 function claudeCodeToolTitle(name: string): string {
+  if (name === CLAUDE_CODE_CHECKLIST_TOOL_USE_NAME) return UPDATE_CHECKLIST_TOOL_TITLE;
   if (name.startsWith("mcp__")) return "Call MCP tool";
   switch (name) {
     case "Bash":
@@ -437,7 +439,9 @@ function claudeCodeToolTitle(name: string): string {
     case "Agent":
       return "Run subagent";
     case "TodoWrite":
-      return "Update plan";
+    case "TaskCreate":
+    case "TaskUpdate":
+      return UPDATE_CHECKLIST_TOOL_TITLE;
     case "AskUserQuestion":
       return "Ask the user";
     default:

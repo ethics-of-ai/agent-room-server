@@ -6,7 +6,11 @@ export class EventBus {
   private readonly emitter = new EventEmitter();
   private readonly recent: AgentRoomEvent[] = [];
 
-  constructor(private readonly maxRecentEvents = 200) {}
+  constructor(private readonly maxRecentEvents = 200) {
+    // Backend services and every `/api/events` socket each hold one listener,
+    // so Node's default of 10 warns of a leak once a few clients connect.
+    this.emitter.setMaxListeners(64);
+  }
 
   publish<TPayload>(type: AgentRoomEventType, payload: TPayload): AgentRoomEvent<TPayload> {
     const event = this.createEvent(type, payload);

@@ -102,6 +102,15 @@ export async function deepseekContentBlocks(
 }
 
 /**
+ * The checklist tool the per-turn reminder names. Only the managed graph is
+ * known to mount `todo_write`; a custom graph is the operator's, so its turns
+ * get the generic reminder alone.
+ */
+export function deepseekChecklistToolName(config: ServiceConfig): string | undefined {
+  return config.deepseekCompositionMode === "managed" ? "todo_write" : undefined;
+}
+
+/**
  * Where the runtime's JSONL session log is written.
  *
  * Under `STATE_DIR`, never the registered workspace — the same rule attachments

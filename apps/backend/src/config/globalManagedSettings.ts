@@ -51,6 +51,14 @@ export const globalSettingDefinitions: readonly ManagedSettingDefinition[] = [
     defaultValue: true
   },
   {
+    field: "turnSuggestionsEnabled",
+    schema: z.boolean().optional(),
+    tier: 1,
+    env: "TURN_SUGGESTIONS_ENABLED",
+    valueKind: "boolean",
+    defaultValue: true
+  },
+  {
     field: "gitCommandTimeoutMs",
     schema: serviceConfigSchema.shape.gitCommandTimeoutMs.optional(),
     tier: 1,
