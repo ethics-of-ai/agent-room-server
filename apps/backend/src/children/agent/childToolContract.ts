@@ -134,37 +134,47 @@ export const CHILD_TOOLS_UNAVAILABLE_RESULT =
   "AgentRoom could not confirm this child thread call. A child may or may not have been created, messaged or stopped. " +
   "Do not claim it was. In a live turn, call agentroom_child_list to see the children as they are now.";
 
-const CHILD_TOOL_TEXT: Record<ChildToolId, { name: string; description: string }> = {
+const CHILD_TOOL_TEXT: Record<ChildToolId, { name: string; description: string; summary: string; readOnly: boolean }> = {
   "children.start": {
     name: "agentroom_child_start",
     description:
       `Hand up to ${CHILD_TOOL_LIMITS.tasksPerStart} tasks to child threads. Each child is a separate AgentRoom thread in its own Git worktree, ` +
       "on a new branch from this checkout's latest commit, and starts working on its task at once. " +
       "Returns, per task, the created child's summary or a refusal. With initiation offer, AgentRoom asks the person first, " +
-      "and a task the person keeps here returns do_here."
+      "and a task the person keeps here returns do_here.",
+    summary: "Start one or more child threads in isolated Git worktrees to run tasks in parallel.",
+    readOnly: false
   },
   "children.list": {
     name: "agentroom_child_list",
     description:
       "List this thread's open child threads: status, branch, commits ahead, uncommitted changes, diff size, " +
-      "whether a child waits on the person, and its last message. Never changes anything."
+      "whether a child waits on the person, and its last message. Never changes anything.",
+    summary: "List this thread's open child threads with their branch, status, and diff size.",
+    readOnly: true
   },
   "children.read": {
     name: "agentroom_child_read",
     description:
       "Read one of this thread's children: its summary, and on request the newest part of its transcript and the files it changed " +
-      "since its base commit. Never changes anything."
+      "since its base commit. Never changes anything.",
+    summary: "Read a child thread's summary, recent transcript, and changed files.",
+    readOnly: true
   },
   "children.message": {
     name: "agentroom_child_message",
     description:
       "Send an idle child a follow-up, which starts its next turn. A child with a running turn refuses with child_busy; " +
-      "wait for its report instead."
+      "wait for its report instead.",
+    summary: "Send a follow-up message to an idle child thread to start its next turn.",
+    readOnly: false
   },
   "children.stop": {
     name: "agentroom_child_stop",
     description:
-      "Stop a child's running turn. The child still reports, as cancelled. Returns continuable false when the child cannot take another turn."
+      "Stop a child's running turn. The child still reports, as cancelled. Returns continuable false when the child cannot take another turn.",
+    summary: "Stop a child thread's currently running turn.",
+    readOnly: false
   }
 };
 

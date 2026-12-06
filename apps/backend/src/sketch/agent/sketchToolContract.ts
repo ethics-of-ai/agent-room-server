@@ -71,12 +71,14 @@ export const SKETCH_TOOLS_UNAVAILABLE_RESULT =
   "AgentRoom could not confirm this sketch call. It may or may not have been applied. " +
   "Do not claim the sketch changed. In a live turn, call agentroom_sketch_inspect to read its current state before trying again.";
 
-const SKETCH_TOOL_TEXT: Record<SketchToolId, { name: string; description: string }> = {
+const SKETCH_TOOL_TEXT: Record<SketchToolId, { name: string; description: string; summary: string; readOnly: boolean }> = {
   "sketches.list": {
     name: "agentroom_sketch_list",
     description:
       "List the repository sketches in this session's workspace: title, path, id, revision, object count, and who changed it last. " +
-      "Call it first when the person names a sketch. Never changes anything."
+      "Call it first when the person names a sketch. Never changes anything.",
+    summary: "List repository sketches in the workspace with their title, path, and revision.",
+    readOnly: true
   },
   "sketches.inspect": {
     name: "agentroom_sketch_inspect",
@@ -85,26 +87,36 @@ const SKETCH_TOOL_TEXT: Record<SketchToolId, { name: string; description: string
       "(id, kind, parent, transform, world bounds, colors, a text excerpt). Strokes report their point count, not their points; " +
       "pieces report their catalog id, cell, level and rotation instead of a transform. " +
       "Pipes that join are listed as runs with their flow. " +
-      "Name object ids in detail to get them in full. Never changes the sketch."
+      "Name object ids in detail to get them in full. Never changes the sketch.",
+    summary: "Inspect a sketch's table, objects, and pipe runs without modifying it.",
+    readOnly: true
   },
   "sketches.create": {
     name: "agentroom_sketch_create",
     description:
       "Create an empty repository sketch from a title, in docs/sketches when that folder exists, otherwise at the workspace root. " +
-      "Returns its path, id, and revision 0."
+      "Returns its path, id, and revision 0.",
+    summary: "Create a new empty repository sketch file in the workspace.",
+    readOnly: false
   },
   "sketches.history": {
     name: "agentroom_sketch_history",
     description:
-      "Undo or redo your own newest step on a sketch. It refuses, and names the step in the way, when the newest step is not yours."
+      "Undo or redo your own newest step on a sketch. It refuses, and names the step in the way, when the newest step is not yours.",
+    summary: "Undo or redo the agent's most recent edit step on a sketch.",
+    readOnly: false
   },
   "sketches.rename": {
     name: "agentroom_sketch_rename",
-    description: "Rename a sketch inside its folder. Its id and undo history follow the file."
+    description: "Rename a sketch inside its folder. Its id and undo history follow the file.",
+    summary: "Rename a repository sketch inside its folder while keeping its history.",
+    readOnly: false
   },
   "sketches.delete": {
     name: "agentroom_sketch_delete",
-    description: "Delete a sketch file. The person must confirm in this turn; without a yes nothing is deleted."
+    description: "Delete a sketch file. The person must confirm in this turn; without a yes nothing is deleted.",
+    summary: "Delete a repository sketch file after the person confirms.",
+    readOnly: false
   },
   "sketches.edit": {
     name: "agentroom_sketch_edit",
@@ -119,7 +131,9 @@ const SKETCH_TOOL_TEXT: Record<SketchToolId, { name: string; description: string
       "A piece's cell must be on the table, columns and rows 0 to cells − 1; inspect gives the size. " +
       `setTable sets the table's cellSize in metres, which sets the table to round(${SKETCH_TABLE_WIDTH} / cellSize) cells across, ` +
       "and refuses a size that would leave a piece off the table. " +
-      "Deleting a group deletes everything in it. A step that clears the whole sketch asks the person first. Returns the new revision and the changed objects."
+      "Deleting a group deletes everything in it. A step that clears the whole sketch asks the person first. Returns the new revision and the changed objects.",
+    summary: "Apply an undoable batch of edits to objects or table settings in a sketch.",
+    readOnly: false
   }
 };
 

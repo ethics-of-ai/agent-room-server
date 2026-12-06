@@ -34,6 +34,10 @@ export interface AgentToolDefinition {
    */
   readonly name: string;
   readonly description: string;
+  /** Concise single-sentence human summary for client UIs (<= 200 chars), separate from LLM prompt text. */
+  readonly summary?: string;
+  /** Whether invoking this tool leaves workspace and thread state unchanged. */
+  readonly readOnly?: boolean;
   /**
    * The JSON Schema advertised to the runner host as the tool's input schema.
    * Serializable data only — validators and handlers never cross the host

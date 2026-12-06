@@ -86,6 +86,8 @@ export const questionsAskDefinition = {
   logicalId: QUESTIONS_ASK_LOGICAL_ID,
   name: QUESTIONS_ASK_NAME,
   description: QUESTIONS_ASK_DESCRIPTION,
+  summary: "Ask the person one or more structured clarifying questions and wait for their reply.",
+  readOnly: true,
   inputSchema: QUESTIONS_ASK_INPUT_SCHEMA,
   outputSchema: { type: "string", maxLength: 64 * 1024 },
   unavailableResult: QUESTIONS_ASK_UNAVAILABLE_RESULT,

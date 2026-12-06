@@ -23,6 +23,8 @@ export const suggestionToolDefinition: AgentToolDefinition = {
   description:
     "Offer the person one next step, shown when this turn finishes. Give a short question with one or two buttons, a draft of a likely next message, or both. " +
     "Tapping a button sends its message as the person's next turn. Nothing is sent otherwise. Calling again replaces the earlier suggestion.",
+  summary: "Offer a short follow-up question with quick-reply buttons or a composer draft when a turn finishes.",
+  readOnly: false,
   inputSchema: advertisedJsonSchema(turnSuggestionInputSchema),
   outputSchema: { type: "string", maxLength: 400 },
   unavailableResult: SUGGESTION_UNAVAILABLE_RESULT,

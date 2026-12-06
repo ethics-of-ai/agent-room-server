@@ -451,13 +451,19 @@ Adapter paths:
 `apps/backend/src/agentTools/` owns the catalog and the bound dispatcher for
 tools a runner's model calls through AgentRoom rather than the provider's own
 surface. A tool is defined once as serializable data — stable logical id,
-model-facing name, description, JSON-Schema input and output, unavailable text,
-required capability, and feature gate — and registered statically at module
-load; there is no runtime tool-definition loader. Handlers are never registered:
-each turn's binding
+model-facing name, description, concise single-line user-facing `summary` (at
+most 200 characters), boolean `readOnly` posture flag, JSON-Schema input and
+output, unavailable text, required capability, and feature gate — and registered
+statically at module load; there is no runtime tool-definition loader. Handlers
+are never registered: each turn's binding
 injects them, because a handler closes over the session, the turn, and the
 pending stores that own its behavior. Validators, handlers, schemas, and
 results stay backend-owned; only the definitions cross to a runner host.
+`apps/backend/src/agentTools/publicCatalog.ts` projects the registered catalog
+through `GET /api/mcp-servers` (see [Built-in MCP Servers](../api/API.md#built-in-mcp-servers)),
+grouping tools in `BUILT_IN_GROUP_ORDER` with live gate status and
+descriptor-derived runner support without exposing input schemas or executable
+details.
 
 The external interface is four operations:
 
@@ -556,17 +562,23 @@ the prompt for the others.
 The minimal recipe for adding a tool:
 
 1. Register a definition in `agentTools/` (or its owning module) with a stable
-   logical id, the model-facing name, description, bounded input schema,
-   unavailable text, required capability, and the feature gate that composes it.
-   A parity test
-   holds the advertised schema against the canonical validator.
-2. Add the capability to each descriptor whose native transport has proved it,
+   logical id, the model-facing name, description, concise user-facing
+   `summary` (<= 200 characters), boolean `readOnly` flag, bounded input
+   schema, unavailable text, required capability, and the feature gate that
+   composes it. A parity test holds the advertised schema against the canonical
+   validator, and `test/mcpServerRoutes.test.ts` enforces `summary` and
+   `readOnly` on every built-in tool.
+2. Ensure the owning module is imported for side-effect registration in
+   `agentTools/publicCatalog.ts`, and add group metadata to
+   `BUILT_IN_GROUP_ORDER` if introducing a new capability group.
+3. Add the capability to each descriptor whose native transport has proved it,
    then inject the async handler keyed by logical id from the owning module's
    per-turn factory.
-3. Nothing else: catalog advertisement, the transport relay, dispatcher, and
-   lifecycle binding stay generic. `test/agentTools.test.ts`,
-   `test/agentRunnerToolSet.test.ts`, and `test/deepseekToolRelay.test.ts`
-   cover composition, lifecycle, and transport reuse.
+4. Nothing else: catalog advertisement, the public MCP projection, the
+   transport relay, dispatcher, and lifecycle binding stay generic.
+   `test/agentTools.test.ts`, `test/agentRunnerToolSet.test.ts`,
+   `test/deepseekToolRelay.test.ts`, and `test/mcpServerRoutes.test.ts` cover
+   composition, lifecycle, public projection, and transport reuse.
 
 The minimal recipe for adding a runner transport:
 

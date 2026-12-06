@@ -10,45 +10,19 @@ extension APIClient {
     /// `404`, which reads as no suggestion. The route's own `404` means the
     /// session is gone and throws.
     public func fetchAgentSessionSuggestion(sessionId: String) async throws -> TurnSuggestion? {
-        do {
-            let response: AgentSessionSuggestionResponse = try await codedRefusalRequest(
-                ["api", "agent-sessions", sessionId, "suggestion"]
-            ) { statusCode, body in
-                Self.suggestionError(statusCode: statusCode, body: body)
-            }
-            return response.suggestion
-        } catch is SuggestionRouteMiss {
-            return nil
-        }
+        let response: AgentSessionSuggestionResponse? = try await optionalRouteRequest(
+            ["api", "agent-sessions", sessionId, "suggestion"]
+        )
+        return response?.suggestion
     }
 
     /// Clear the suggestion in every window. An id that is no longer current
     /// succeeds and changes nothing, and so does a backend without the route.
     public func dismissAgentSessionSuggestion(sessionId: String, suggestionId: String) async throws {
-        do {
-            let _: AgentSessionSuggestionResponse = try await codedRefusalRequest(
-                ["api", "agent-sessions", sessionId, "suggestion", "dismiss"],
-                method: "POST",
-                body: JSONEncoder().encode(["suggestionId": suggestionId])
-            ) { statusCode, body in
-                Self.suggestionError(statusCode: statusCode, body: body)
-            }
-        } catch is SuggestionRouteMiss {
-            return
-        }
-    }
-
-    /// The route is absent, so the backend holds no suggestion.
-    private struct SuggestionRouteMiss: Error {}
-
-    private static func suggestionError(statusCode: Int, body decoded: CodedRefusalBody?) -> Error {
-        switch statusCode {
-        case 401:
-            return APIClientError.unauthorized
-        case 404 where decoded?.isRouteMiss == true:
-            return SuggestionRouteMiss()
-        default:
-            return APIClientError.server(decoded?.error ?? decoded?.message ?? "Backend returned HTTP \(statusCode).")
-        }
+        let _: AgentSessionSuggestionResponse? = try await optionalRouteRequest(
+            ["api", "agent-sessions", sessionId, "suggestion", "dismiss"],
+            method: "POST",
+            body: JSONEncoder().encode(["suggestionId": suggestionId])
+        )
     }
 }

@@ -123,6 +123,22 @@ The backend writes the same non-secret identity and availability projection to
 `$AGENTROOM_HOME/config/runners.json` for stopped-backend macOS use. It excludes
 runtime readiness and all bootstrap details. The backend never reads it.
 
+### Built-in MCP server catalog
+
+`GET /api/mcp-servers` is an ungated posture read because it returns only
+code-owned metadata for AgentRoom's built-in tool catalog: server and group
+labels, concise human tool summaries, `readOnly` flags, active feature-gate
+state, and descriptor-derived runner ids. It never returns tool input or output
+schemas, standing prompt instructions, unavailable texts, adapter-internal
+shims, executable paths, credentials, workspace paths, or session data, and it
+spawns no runner or MCP child process.
+
+Future runner-brought connector reads (workspace `.mcp.json`, runner user
+configs, or hosted connectors) sit on the other side of this trust boundary:
+they must remain workspace- or session-scoped, bearer-authenticated when
+`AUTH_TOKEN` is set, and credential-redacted, and global discovery must never
+spawn untrusted workspace MCP servers.
+
 ## Runner execution
 
 The built-in runners are `codex`, `claude_code`, `deepseek`, and `cursor`.

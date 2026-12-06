@@ -40,4 +40,41 @@ extension APIClient {
             throw APIClientError.invalidResponse("Backend response did not match the expected shape.")
         }
     }
+
+    /// Request a route that older backends may not expose yet.
+    ///
+    /// Returns `nil` on Fastify's route-miss `404` while still throwing
+    /// `APIClientError.unauthorized` on `401` and `APIClientError.server` on
+    /// other non-2xx responses (including a route's own `404`).
+    func optionalRouteRequest<T: Decodable>(
+        _ pathSegments: [String],
+        method: String = "GET",
+        body: Data? = nil,
+        queryItems: [URLQueryItem] = []
+    ) async throws -> T? {
+        do {
+            let response: T = try await codedRefusalRequest(
+                pathSegments,
+                method: method,
+                body: body,
+                queryItems: queryItems
+            ) { statusCode, decoded in
+                switch statusCode {
+                case 401:
+                    return APIClientError.unauthorized
+                case 404 where decoded?.isRouteMiss == true:
+                    return RouteMiss()
+                default:
+                    return APIClientError.server(
+                        decoded?.error ?? decoded?.message ?? "Backend returned HTTP \(statusCode)."
+                    )
+                }
+            }
+            return response
+        } catch is RouteMiss {
+            return nil
+        }
+    }
+
+    private struct RouteMiss: Error {}
 }

@@ -27,39 +27,51 @@ export const PLAN_TOOLS_UNAVAILABLE_RESULT =
   "AgentRoom could not confirm this plan call. No plan change was confirmed; it may or may not have been applied. " +
   "Do not claim the plan was saved. In a live turn, call get_plan to read the current state before trying again.";
 
-const PLAN_TOOL_TEXT: Record<PlanToolId, { name: string; description: string }> = {
+const PLAN_TOOL_TEXT: Record<PlanToolId, { name: string; description: string; summary: string; readOnly: boolean }> = {
   "plans.create": {
     name: "create_plan",
     description:
       "Create this thread's plan as a draft: an objective, completion criteria, and ordered steps. Creating does not start work. " +
-      "To discard an existing plan, set replace to true and pass its planId and expectedRevision."
+      "To discard an existing plan, set replace to true and pass its planId and expectedRevision.",
+    summary: "Create a draft thread plan with an objective, completion criteria, and ordered steps.",
+    readOnly: false
   },
   "plans.get": {
     name: "get_plan",
-    description: "Read this thread's current plan, or null when there is none. Never changes state."
+    description: "Read this thread's current plan, or null when there is none. Never changes state.",
+    summary: "Read this thread's current plan without changing it.",
+    readOnly: true
   },
   "plans.edit": {
     name: "edit_plan",
     description:
       "Revise the plan in place with the full desired objective, criteria, and steps. Keep existing step ids; entries without an id become new pending steps. " +
-      "Work already started or resolved cannot change. Editing does not start work."
+      "Work already started or resolved cannot change. Editing does not start work.",
+    summary: "Revise the plan's objective, completion criteria, and pending steps.",
+    readOnly: false
   },
   "plans.execute": {
     name: "execute_plan",
     description:
       "Start or resume the plan in this turn and mark its current step in progress. Resuming a paused or blocked plan requires a resumeNote " +
-      "explaining your reassessment. Returns readyToFinish when every step is resolved."
+      "explaining your reassessment. Returns readyToFinish when every step is resolved.",
+    summary: "Start or resume the thread plan and mark its current step in progress.",
+    readOnly: false
   },
   "plans.update_step": {
     name: "update_plan_step",
     description:
       "Change the current step of a running plan: start it, or complete, block, or skip it with a short note. " +
-      "A note is required to complete, block, or skip, and is not kept when starting. Blocking a step blocks the plan."
+      "A note is required to complete, block, or skip, and is not kept when starting. Blocking a step blocks the plan.",
+    summary: "Start, complete, block, or skip the active step of a running plan.",
+    readOnly: false
   },
   "plans.finish": {
     name: "finish_plan",
     description:
-      "Close the plan as completed, with a summary that addresses the completion criteria once every step is resolved, or as cancelled."
+      "Close the plan as completed, with a summary that addresses the completion criteria once every step is resolved, or as cancelled.",
+    summary: "Close the thread plan as completed or cancelled.",
+    readOnly: false
   }
 };
 

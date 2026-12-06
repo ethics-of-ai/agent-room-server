@@ -19,6 +19,7 @@ import { registerHealthRoutes } from "./routes/healthRoutes";
 import { registerStatusRoutes } from "./routes/statusRoutes";
 import { registerConfigRoutes } from "./routes/configRoutes";
 import { registerRunnerRoutes } from "./routes/runnerRoutes";
+import { registerMcpServerRoutes } from "./routes/mcpServerRoutes";
 import { registerWebsocketRoutes } from "./routes/websocketRoutes";
 import { registerHarnessRoutes } from "./routes/harnessRoutes";
 import { registerAuthRoutes } from "./routes/authRoutes";
@@ -274,6 +275,7 @@ export async function buildServer(input: BuildServerInput): Promise<BuiltServer>
   await registerStatusRoutes(app, { agentSessions, eventBus, auditLogStore });
   await registerConfigRoutes(app, { config: input.config, eventBus });
   await registerRunnerRoutes(app, { config: input.config, readiness: runnerReadiness });
+  await registerMcpServerRoutes(app, { config: input.config });
   await registerCodingAgentRoutes(app, {
     runners,
     defaultRunnerKind: input.config.runnerKind,

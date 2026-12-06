@@ -341,6 +341,64 @@ must render a runner id they have no descriptor for as itself —
 never resolved to a known runner. See `docs/safety/TRUST_AND_SAFETY.md` and
 `docs/engineering/RUNNERS.md`.
 
+## Built-in MCP Servers
+
+`GET /api/mcp-servers` returns the safe public catalog of AgentRoom's built-in
+MCP servers, capability groups, human tool summaries, active feature gates, and
+supporting runners under the running configuration:
+
+```json
+{
+  "schemaVersion": 1,
+  "servers": [
+    {
+      "id": "agentroom",
+      "name": "AgentRoom",
+      "origin": "built_in",
+      "summary": "Built-in AgentRoom tools for plans, sketches, child threads, suggestions, and questions.",
+      "deliverySummary": "Served over an in-process MCP server on Claude Code and native tool channels on other supporting runners.",
+      "runnerKinds": ["codex", "claude_code", "deepseek", "cursor"],
+      "groups": [
+        {
+          "id": "plans",
+          "title": "Thread Plans",
+          "summary": "Create, revise, run, and finish one durable multi-turn plan per thread.",
+          "enabled": true,
+          "runnerKinds": ["codex", "claude_code", "deepseek", "cursor"],
+          "tools": [
+            {
+              "id": "plans.create",
+              "name": "create_plan",
+              "summary": "Create a draft thread plan with an objective, completion criteria, and ordered steps.",
+              "readOnly": false
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+- Like `GET /api/config` and `GET /api/runners`, this route is an ungated
+  posture read. A backend that predates the route returns Fastify's route-miss
+  `404`, and clients hide their MCP catalog UI when they see it.
+- `schemaVersion` is `1`.
+- `origin` (`"built_in"` in v1) and optional `status` (omitted for built-in
+  servers; reserved for future live runner connectors such as `"connected"`,
+  `"pending"`, `"needs_auth"`, or `"failed"`) are open string vocabularies.
+  Clients must decode and display unknown values gracefully.
+- `runnerKinds` on each server and group derives from the live runner registry
+  and running configuration (for example, Codex in `exec` mode and external ACP
+  adapters without an AgentRoom tool transport are omitted automatically).
+- Each group reports live gate state in `enabled`, an optional `disabledReason`
+  when a managed feature toggle turns it off, and an optional `scopeNote` for
+  runtime constraints.
+- Each tool carries only `id`, `name`, a concise human `summary`, and boolean
+  `readOnly`. Input schemas, output schemas, unavailable texts, standing prompt
+  instructions, adapter-internal shims (such as Claude Code's
+  `update_checklist`), executable paths, and secrets never cross this route.
+
 ## Coding Agent Capabilities
 
 Capabilities may include `checks`, each with an `id`, a `status` of `ready`,
