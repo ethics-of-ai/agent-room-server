@@ -11,6 +11,7 @@ export type ScriptedStep =
   | { event: string; session?: string; data: unknown }
   | { notify: string; params: unknown }
   | { wait: number }
+  | { waitForFile: string }
   | { exit: number };
 
 /**
@@ -25,17 +26,23 @@ export async function writeScriptedDeepSeekRuntime(prompts: ScriptedStep[][], op
   const root = await mkdtemp(join(tmpdir(), "agentroom-scripted-dsh-"));
   const path = join(root, "scripted-dsh-runtime.cjs");
   await writeFile(path, `
+const fs = require("node:fs");
 const readline = require("node:readline");
 const prompts = ${JSON.stringify(prompts)};
 const promptLog = ${JSON.stringify(options.promptLog ?? null)};
 let seq = 0;
 let promptNumber = 0;
+let playing = Promise.resolve();
 const send = (message) => process.stdout.write(JSON.stringify(message) + "\\n");
 const resolve = (value, rootId) => JSON.parse(JSON.stringify(value), (_key, item) => item === "$root" ? rootId : item);
 
 async function play(steps, rootId) {
   for (const step of steps) {
     if ("wait" in step) { await new Promise((done) => setTimeout(done, step.wait)); continue; }
+    if ("waitForFile" in step) {
+      while (!fs.existsSync(step.waitForFile)) await new Promise((done) => setTimeout(done, 10));
+      continue;
+    }
     if ("exit" in step) process.exit(step.exit);
     if ("status" in step) {
       send({ jsonrpc: "2.0", method: "session.status", params: { sessionId: rootId, status: step.status } });
@@ -65,9 +72,10 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
   }
   if (message.method !== "session/prompt") return;
   promptNumber += 1;
-  if (promptLog) require("node:fs").appendFileSync(promptLog, JSON.stringify(message.params.contentBlocks) + "\\n");
+  const steps = prompts[promptNumber - 1] || [];
+  if (promptLog) fs.appendFileSync(promptLog, JSON.stringify(message.params.contentBlocks) + "\\n");
   send({ jsonrpc: "2.0", id: message.id, result: { messageId: "message-" + promptNumber } });
-  void play(prompts[promptNumber - 1] || [], message.params.sessionId);
+  playing = playing.then(() => play(steps, message.params.sessionId));
 });
 `, "utf8");
   return path;

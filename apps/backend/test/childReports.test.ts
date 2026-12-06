@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { writeFileSync } from "node:fs";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -330,11 +331,14 @@ describe("child report wakes on a DeepSeek parent", () => {
   }, slow);
 
   it("delivers the report text to the agent when the wake races the runtime's own turn", async () => {
-    const promptLog = join(await mkdtemp(join(tmpdir(), "agentroom-child-report-prompts-")), "prompts.jsonl");
+    const promptDir = await mkdtemp(join(tmpdir(), "agentroom-child-report-prompts-"));
+    const promptLog = join(promptDir, "prompts.jsonl");
+    const runtimeTurnGate = join(promptDir, "start-runtime-turn");
     const notice = { kind: "tool-jobs", form: "notice", summary: "bash sleep 1 [status: completed]" };
     // The parent's first turn leaves a background job that settles at once.
-    // The runtime starts its own turn for it a moment later, so a wake that
-    // opens in between is the race the DeepSeek guide records.
+    // The runtime waits on a gate so turn 1 always settles cleanly under load,
+    // then starts its own turn right as the child-report wake opens so the two
+    // race the way the DeepSeek guide records.
     const deepseek = await deepseekRunner([
       [
         ...rootTurn(1, [
@@ -345,10 +349,10 @@ describe("child report wakes on a DeepSeek parent", () => {
         ]),
         { wait: 20 },
         jobSettled("bash-1", "sleep 1", "call-1", "completed"),
-        { wait: 300 },
+        { waitForFile: runtimeTurnGate },
         ...rootTurn(2, [say("The job finished.")], notice)
       ],
-      [{ wait: 400 }, ...rootTurn(3, [say("The child fixed the flag.")])]
+      [{ wait: 50 }, ...rootTurn(3, [say("The child fixed the flag.")])]
     ], { promptLog });
     const stack = await parentStack({ deepseek }, "deepseek");
     stack.fake.holdWhen = () => true;
@@ -357,6 +361,13 @@ describe("child report wakes on a DeepSeek parent", () => {
 
     await stack.turn(stack.parentId, "Start the job");
     await stack.settled(stack.parentId, 1);
+    const unsubscribe = stack.eventBus.subscribe((event) => {
+      if (event.type !== "agent_turn_started") return;
+      const started = event.payload as StartedTurn;
+      if (started.sessionId !== stack.parentId || started.trigger?.kind !== "child_report") return;
+      writeFileSync(runtimeTurnGate, "");
+      unsubscribe();
+    });
     stack.fake.release(child.id);
 
     // On this script the wake opens first, takes the runtime's job reply, and

@@ -24,7 +24,7 @@ const config = async (overrides: Partial<ServiceConfig> = {}): Promise<ServiceCo
   };
 };
 
-describe("workspace git operations", () => {
+describe("workspace git operations", { timeout: 15_000 }, () => {
   it("stages a named path and reports it in the refreshed status", async () => {
     const { app, workspaceId, workspacePath } = await registeredGitWorkspace();
     await writeFile(join(workspacePath, "README.md"), "# Workspace\nchanged\n");

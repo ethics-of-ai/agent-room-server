@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -220,7 +221,9 @@ describe("LspStdioClient live compatibility", () => {
     try {
       await exerciseServer(sourcekitLspPath as string, [], fixture);
     } finally {
-      rmSync(fixture.root, { recursive: true, force: true });
+      // Background SwiftPM/SourceKit helpers can still flush files briefly after
+      // sourcekit-lsp exits; retry transient ENOTEMPTY during teardown.
+      await rm(fixture.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     }
   }, 90_000);
 
@@ -229,7 +232,7 @@ describe("LspStdioClient live compatibility", () => {
     try {
       await exerciseServer(typescriptLspPath, ["--stdio"], fixture);
     } finally {
-      rmSync(fixture.root, { recursive: true, force: true });
+      await rm(fixture.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     }
   }, 40_000);
 });

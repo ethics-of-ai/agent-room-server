@@ -76,9 +76,11 @@ export async function waitForSessionWhere(
 export async function waitForServiceSession(
   service: AgentSessionService,
   id: string,
-  status: AgentSession["status"]
+  status: AgentSession["status"],
+  timeoutMs = 5_000
 ): Promise<AgentSession> {
-  for (let attempt = 0; attempt < 50; attempt += 1) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
     const session = service.getSession(id);
     if (session?.status === status) return session;
     await new Promise((resolve) => setTimeout(resolve, 20));

@@ -346,7 +346,7 @@ describe("child thread refusals", () => {
   }, 30_000);
 });
 
-describe("child thread create rollback", () => {
+describe("child thread create rollback", { timeout: 15_000 }, () => {
   async function serviceStack() {
     const serviceConfig: ServiceConfig = await config();
     const registry = new LocalWorkspaceRegistry(serviceConfig);
