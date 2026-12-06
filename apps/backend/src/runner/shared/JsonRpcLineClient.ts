@@ -55,8 +55,10 @@ export type JsonRpcMessage = JsonRpcRequest | JsonRpcResponse | JsonRpcNotificat
  * answers is what wedged a turn before the dispatcher existed.
  */
 export class JsonRpcMethodNotFoundError extends Error {
-  constructor(readonly method: string) {
-    super(`Method not found: ${method}`);
+  readonly code = JSON_RPC_METHOD_NOT_FOUND;
+
+  constructor(readonly method: string, message = `Method not found: ${method}`) {
+    super(message);
   }
 }
 
@@ -66,7 +68,7 @@ const JSON_RPC_METHOD_NOT_FOUND = -32601;
 const JSON_RPC_INTERNAL_ERROR = -32603;
 
 export class JsonRpcLineClient {
-  private readonly pending = new Map<JsonRpcId, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
+  private readonly pending = new Map<JsonRpcId, { method: string; resolve: (value: unknown) => void; reject: (error: Error) => void }>();
   private readonly notificationHandlers = new Set<(notification: JsonRpcNotification) => void>();
   private requestHandler?: JsonRpcRequestHandler;
   private nextId = 1;
@@ -111,7 +113,7 @@ export class JsonRpcLineClient {
     const id = this.nextId++;
     const request: JsonRpcRequest = { id, method, params };
     return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
+      this.pending.set(id, { method, resolve, reject });
       this.child.stdin.write(`${JSON.stringify(request)}\n`, (error) => {
         if (error) {
           this.pending.delete(id);
@@ -164,7 +166,11 @@ export class JsonRpcLineClient {
       if (!pending) return;
       this.pending.delete(message.id);
       if ("error" in message && message.error) {
-        pending.reject(new Error(message.error.message));
+        if (message.error.code === JSON_RPC_METHOD_NOT_FOUND) {
+          pending.reject(new JsonRpcMethodNotFoundError(pending.method, message.error.message));
+        } else {
+          pending.reject(new Error(message.error.message));
+        }
       } else {
         pending.resolve(message.result);
       }

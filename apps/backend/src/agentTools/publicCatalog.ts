@@ -28,7 +28,7 @@ export interface PublicMcpTool {
 }
 
 export interface PublicMcpToolGroup {
-  readonly id: AgentToolCapability;
+  readonly id: string;
   readonly title: string;
   readonly summary: string;
   readonly enabled: boolean;

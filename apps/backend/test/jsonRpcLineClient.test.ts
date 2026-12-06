@@ -60,4 +60,17 @@ describe("JsonRpcLineClient server requests", () => {
     expect(notifications).toEqual(["note"]);
     client.dispose();
   });
+
+  it("rejects client requests with JsonRpcMethodNotFoundError when the child returns -32601", async () => {
+    const { child, stdout, written } = fakeChild();
+    const client = new JsonRpcLineClient(child, "fake");
+    const pending = client.request("mcpServerStatus/list", {});
+    const id = (written()[0] as { id: number }).id;
+    stdout.emit(
+      "data",
+      Buffer.from(`${JSON.stringify({ id, error: { code: -32601, message: "Method not found" } })}\n`)
+    );
+    await expect(pending).rejects.toBeInstanceOf(JsonRpcMethodNotFoundError);
+    client.dispose();
+  });
 });

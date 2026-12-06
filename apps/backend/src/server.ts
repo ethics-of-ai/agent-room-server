@@ -275,7 +275,7 @@ export async function buildServer(input: BuildServerInput): Promise<BuiltServer>
   await registerStatusRoutes(app, { agentSessions, eventBus, auditLogStore });
   await registerConfigRoutes(app, { config: input.config, eventBus });
   await registerRunnerRoutes(app, { config: input.config, readiness: runnerReadiness });
-  await registerMcpServerRoutes(app, { config: input.config });
+  await registerMcpServerRoutes(app, { config: input.config, runners });
   await registerCodingAgentRoutes(app, {
     runners,
     defaultRunnerKind: input.config.runnerKind,

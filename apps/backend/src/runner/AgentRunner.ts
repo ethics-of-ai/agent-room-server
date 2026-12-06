@@ -13,6 +13,7 @@ import type {
   QuestionRequestSet,
   QuestionSetAnswer
 } from "./shared/PendingQuestionRequests";
+import type { RunnerMcpServersReport, RunnerMcpServersRequest } from "./shared/mcpDiscovery";
 
 export type CanonicalPermissionOption = PermissionRequestOption;
 export type CanonicalQuestionOption = QuestionRequestOption;
@@ -490,6 +491,12 @@ export interface AgentRunner {
     toolName: string;
     arguments: Record<string, unknown>;
   }): Promise<ToolAppCallResult>;
+  /**
+   * Inspect user-configured and hosted MCP servers reported by this runner,
+   * excluding workspace project MCP configs. Optional: a runner without a live
+   * MCP inspection API omits this method and reports `inspection: "unsupported"`.
+   */
+  listMcpServers?(request?: RunnerMcpServersRequest): Promise<RunnerMcpServersReport>;
   // Release per-session runner resources (persistent child processes, queues)
   // when the AgentRoom session is deleted.
   closeSession?(sessionId: string): Promise<void>;

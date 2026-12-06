@@ -392,6 +392,37 @@ that useful. Claude Code and DeepSeek do not cache a result with an
 `unavailable` check, and Claude Code drops its cache when a turn fails, so a
 repaired sign-in shows on the next read.
 
+### Runner MCP server inspection
+
+An adapter can report its user-configured and hosted MCP servers through the
+optional `AgentRunner.listMcpServers(request?)` method. Route handlers and
+projection helpers above `apps/backend/src/runner` check only for the method's
+presence and never branch on a runner id. Shared sanitization, length and
+count bounds, `PublicMcpServer` projection, and the 5-minute in-memory cache
+(`CachedRunnerMcpDiscovery`, which deduplicates in-flight probes and never
+caches `unavailable` results) live in `runner/shared/mcpDiscovery.ts`.
+
+- `claude_code` (`runner/claudeCode/mcpDiscovery.ts`): spawns one isolated SDK
+  query in `process.cwd()` with `settingSources: ["user"]` and no AgentRoom SDK
+  MCP server attached, then calls `query.mcpServerStatus()`. Verified against
+  Claude Code 2.1.325: `settingSources: []` returns zero servers, while
+  `["user"]` returns user, plugin, managed, and `claude.ai` hosted servers
+  without loading workspace `.mcp.json`. Entries with `source` or `scope` of
+  `sdk`, `project`, or `local` are filtered out defensively.
+- `codex` (`runner/codex/mcpDiscovery.ts`): in JSON-RPC mode, spawns one
+  app-server probe in `process.cwd()` with `codexChildEnv()`, sends
+  `initialize`, and paginates `mcpServerStatus/list`
+  (`detail: "toolsAndAuthOnly"`, `limit: 50`, up to 10 pages) without calling
+  `thread/start`. `exec` mode and older Codex CLIs that return JSON-RPC
+  `-32601` report `inspection: "unsupported"`.
+- `cursor`, `deepseek`, and `acp_*`: omit `listMcpServers` because their
+  protocols expose no live MCP server inspection API; the route answers
+  `inspection: "unsupported"`.
+
+Wire shapes live in [Runner MCP Servers](../api/API.md#runner-mcp-servers), and
+redaction, auth, and isolation bounds live in
+[Runner MCP server inspection](../safety/TRUST_AND_SAFETY.md#runner-mcp-server-inspection).
+
 ## Managed settings
 
 Global settings are declared in `config/globalManagedSettings.ts`. Runner

@@ -15,7 +15,9 @@ import { AsyncEventQueue } from "../shared/AsyncEventQueue";
 import { TimeoutError, delay, withTimeout } from "../shared/asyncUtils";
 import { commandAudit } from "../shared/commandAudit";
 import { objectValue, stringValue } from "../shared/jsonValues";
-import { fallbackCapabilities, readCodexCapabilities } from "./capabilities";
+import { discoverCodexCapabilities } from "./capabilities";
+import { discoverCodexMcpServers } from "./mcpDiscovery";
+import { CachedRunnerMcpDiscovery, type RunnerMcpServersReport, type RunnerMcpServersRequest } from "../shared/mcpDiscovery";
 import { appendStderrTail, codexChildEnv, collectStderrTail } from "./childProcess";
 import { CodexBackgroundWork } from "./backgroundWork";
 import { belongsToTurn, EndedTurns, isSessionThread } from "./threadRouting";
@@ -91,6 +93,7 @@ export class CodexAppServerRunner implements AgentRunner {
   // waits here; the answer route settles it. Released with the turn, the
   // child, and the session.
   private readonly questions: PendingQuestionRequests;
+  private readonly mcpDiscovery: CachedRunnerMcpDiscovery;
   private backgroundListener?: AgentRunnerBackgroundListener;
 
   constructor(
@@ -110,6 +113,7 @@ export class CodexAppServerRunner implements AgentRunner {
     this.questions = new PendingQuestionRequests(
       deps.questionTimeoutMs !== undefined ? { timeoutMs: deps.questionTimeoutMs } : {}
     );
+    this.mcpDiscovery = new CachedRunnerMcpDiscovery(() => discoverCodexMcpServers(this.config));
     this.sessions = new PersistentRunnerSessionHost({
       runnerKind: "codex",
       // The registry owns this: the host arms an idle timer only for a runner it
@@ -130,43 +134,12 @@ export class CodexAppServerRunner implements AgentRunner {
     });
   }
 
-  async getCapabilities(): Promise<CodingAgentCapabilities> {
-    const fallback = fallbackCapabilities(this.config);
-    if (!this.config.codexExecutable) {
-      return { ...fallback, error: "Codex runner requires CODEX_EXECUTABLE" };
-    }
+  getCapabilities(): Promise<CodingAgentCapabilities> {
+    return discoverCodexCapabilities(this.config);
+  }
 
-    const child = spawn(this.config.codexExecutable, jsonRpcArgs(this.config.codexArgs), {
-      cwd: process.cwd(),
-      stdio: ["pipe", "pipe", "pipe"],
-      env: codexChildEnv()
-    });
-    const stderrTail = collectStderrTail(child);
-    const client = new JsonRpcLineClient(child, CODEX_CLIENT_LABEL);
-
-    try {
-      await withTimeout(client.request("initialize", {
-        clientInfo: {
-          name: "agentroom",
-          title: "AgentRoom",
-          version: "0.1.0"
-        },
-        capabilities: {
-          experimentalApi: true
-        }
-      }), 2_000, "Timed out initializing Codex app-server capabilities");
-      return await readCodexCapabilities(client, this.config);
-    } catch (error) {
-      return {
-        ...fallback,
-        error: appendStderrTail(error instanceof Error ? error.message : String(error), stderrTail())
-      };
-    } finally {
-      client.dispose();
-      if (!child.killed && child.exitCode === null) {
-        child.kill("SIGTERM");
-      }
-    }
+  listMcpServers(request?: RunnerMcpServersRequest): Promise<RunnerMcpServersReport> {
+    return this.mcpDiscovery.read(request);
   }
 
   async *run(input: AgentRunnerInput): AsyncIterable<AgentRunnerEvent> {

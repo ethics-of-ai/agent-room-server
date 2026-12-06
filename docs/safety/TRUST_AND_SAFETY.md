@@ -133,11 +133,39 @@ schemas, standing prompt instructions, unavailable texts, adapter-internal
 shims, executable paths, credentials, workspace paths, or session data, and it
 spawns no runner or MCP child process.
 
-Future runner-brought connector reads (workspace `.mcp.json`, runner user
-configs, or hosted connectors) sit on the other side of this trust boundary:
-they must remain workspace- or session-scoped, bearer-authenticated when
-`AUTH_TOKEN` is set, and credential-redacted, and global discovery must never
-spawn untrusted workspace MCP servers.
+### Runner MCP server inspection
+
+`GET /api/runners/:runnerKind/mcp-servers` inspects a runner's own user and
+hosted MCP servers and crosses a stricter trust boundary than the built-in
+catalog:
+
+- **Bearer-authenticated.** When `AUTH_TOKEN` is configured, the route checks
+  `authorizedForRead` and returns `401` on a missing or wrong token.
+- **On-demand and isolated from workspaces.** Inspection runs only when called
+  and never runs at backend startup, on `GET /api/runners`, or on
+  `GET /api/mcp-servers`. Probes run in the backend's own working directory,
+  never a registered workspace, so Settings inspection never loads or executes
+  workspace `.mcp.json`, `.codex/config.toml`, or `.cursor/mcp.json` files.
+  Claude Code passes `settingSources: ["user"]` with no AgentRoom SDK MCP
+  server attached (verified against Claude Code 2.1.325 to return user, plugin,
+  managed, and `claude.ai` hosted servers while excluding workspace
+  `.mcp.json`) and defensively drops any `sdk`, `project`, or `local` entries.
+  Codex initializes a throwaway app-server child with `codexChildEnv()` and
+  calls `mcpServerStatus/list` without calling `thread/start`.
+- **Config, schema, and secret stripping.** All server `config` fields
+  (`command`, `args`, `env`, `url`, `headers`, `auth`, credentials, and
+  filesystem paths) and all tool `inputSchema`, `outputSchema`, and `_meta`
+  fields are dropped before projection. Runner and server error text passes
+  through `util/redactSecrets`.
+- **Untrusted text and size bounds.** Server names (128 chars), summaries (240
+  chars), delivery or error notes (300 chars), tool names (128 chars), and tool
+  summaries (240 chars) have control characters collapsed and lengths clamped.
+  Responses are bounded at 100 servers per runner, 200 tools per server, and 10
+  pagination pages on Codex. Successful probes cache in memory for 5 minutes
+  per runner; `"unavailable"` failures are never cached.
+- **Workspace MCP configs stay outside Settings.** Workspace-scoped MCP servers
+  continue to follow each runner's workspace-settings posture documented under
+  [Built-in runner posture](#built-in-runner-posture).
 
 ## Runner execution
 

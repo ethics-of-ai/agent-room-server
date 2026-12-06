@@ -399,6 +399,90 @@ supporting runners under the running configuration:
   instructions, adapter-internal shims (such as Claude Code's
   `update_checklist`), executable paths, and secrets never cross this route.
 
+### Runner MCP Servers
+
+`GET /api/runners/:runnerKind/mcp-servers` inspects user-configured and hosted
+MCP servers reported by one registered coding-agent runner on demand:
+
+```json
+{
+  "schemaVersion": 1,
+  "runnerKind": "claude_code",
+  "scope": "user_and_hosted",
+  "inspection": "available",
+  "inspectedAt": "2026-12-06T13:45:00.000Z",
+  "servers": [
+    {
+      "id": "claude_code:claude.ai optima-agents",
+      "name": "claude.ai optima-agents",
+      "origin": "claudeai",
+      "status": "connected",
+      "summary": "Connected via Claude Code (claude.ai connector).",
+      "deliverySummary": "Server version 1.2.0.",
+      "runnerKinds": ["claude_code"],
+      "groups": [
+        {
+          "id": "tools",
+          "title": "Tools",
+          "summary": "Tools reported by this MCP server.",
+          "enabled": true,
+          "runnerKinds": ["claude_code"],
+          "tools": [
+            {
+              "id": "claude_code:claude.ai optima-agents:show_usage_dashboard",
+              "name": "show_usage_dashboard",
+              "summary": "Show the Optima usage dashboard.",
+              "readOnly": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+A runner whose protocol has no live MCP inspection API returns `200 OK` with
+`inspection: "unsupported"` and an empty `servers` array:
+
+```json
+{
+  "schemaVersion": 1,
+  "runnerKind": "cursor",
+  "scope": "user_and_hosted",
+  "inspection": "unsupported",
+  "message": "This runner does not expose a live MCP server inspection API.",
+  "servers": []
+}
+```
+
+- When `AUTH_TOKEN` is configured, this read requires
+  `Authorization: Bearer <token>` and returns `401` (`{ "error": "Unauthorized" }`)
+  without a valid token.
+- Optional query `?refresh=true` bypasses the backend's 5-minute in-memory
+  per-runner cache. `refresh` accepts only `true` or `false`; any other value
+  returns `400`.
+- An unregistered `:runnerKind` returns `404`
+  (`{ "error": "Runner kind \"...\" is not registered" }`), distinct from
+  Fastify's route-miss `404` on older backends.
+- `schemaVersion` is `1`. `scope` (`"user_and_hosted"` in v1, excluding
+  workspace MCP files) and `inspection` (`"available"`, `"unsupported"`, or
+  `"unavailable"`) are open string vocabularies.
+- `inspectedAt` is an optional ISO-8601 UTC timestamp set when a live probe
+  finishes. `message` carries an optional redacted explanation for
+  `"unsupported"`, `"unavailable"`, or truncated payloads.
+- Each item in `servers` reuses the `GET /api/mcp-servers` server shape.
+  `origin` maps from the runner's source or scope (such as `"claudeai"`,
+  `"user"`, `"plugin"`, `"managed"`, `"enterprise"`, or `"runner_connector"`)
+  and never uses `"built_in"`. `status` is a normalized snake_case string
+  (`"connected"`, `"needs_auth"`, `"failed"`, `"pending"`, `"disabled"`, or a
+  normalized fallback). When the server reports tools, `groups` holds one
+  `"tools"` group; when it reports none, `groups` is `[]`.
+- Server `config` fields, transport URLs, command lines, environment variables,
+  headers, tool schemas, `_meta`, and AgentRoom's own in-process `agentroom`
+  SDK server are omitted. See
+  [Runner MCP server inspection](../safety/TRUST_AND_SAFETY.md#runner-mcp-server-inspection).
+
 ## Coding Agent Capabilities
 
 Capabilities may include `checks`, each with an `id`, a `status` of `ready`,

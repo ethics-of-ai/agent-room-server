@@ -15,6 +15,7 @@ import {
 } from "../shared/jsonValues";
 import { currentModelCatalog } from "../modelCatalog";
 import { withTimeout } from "../shared/asyncUtils";
+import { appendStderrTail, withCodexProbeClient } from "./childProcess";
 import { readCodexLoginCheck, type CodexRequestClient } from "./login";
 import { codexDisplayServiceTier } from "./settings";
 
@@ -40,6 +41,30 @@ export function fallbackCapabilities(config: ServiceConfig): CodingAgentCapabili
     additionalSpeedTiers: model.fast ? ["fast"] : []
   }));
   return capabilitiesFromModelList({ data }, config);
+}
+
+/**
+ * Spawns one isolated Codex app-server child in the backend's cwd and reads
+ * its live capabilities and sign-in status, falling back cleanly on error.
+ */
+export async function discoverCodexCapabilities(config: ServiceConfig): Promise<CodingAgentCapabilities> {
+  const fallback = fallbackCapabilities(config);
+  if (!config.codexExecutable) {
+    return { ...fallback, error: "Codex runner requires CODEX_EXECUTABLE" };
+  }
+
+  return withCodexProbeClient(
+    config,
+    {
+      initializeTimeoutMs: 2_000,
+      initializeTimeoutMessage: "Timed out initializing Codex app-server capabilities"
+    },
+    (client) => readCodexCapabilities(client, config),
+    (error, stderrTail) => ({
+      ...fallback,
+      error: appendStderrTail(error instanceof Error ? error.message : String(error), stderrTail)
+    })
+  );
 }
 
 /**

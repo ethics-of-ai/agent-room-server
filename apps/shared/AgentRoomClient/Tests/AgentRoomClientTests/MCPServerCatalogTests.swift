@@ -174,4 +174,157 @@ final class MCPServerCatalogTests: XCTestCase {
             XCTAssertEqual(error, .server("Catalog unavailable"))
         }
     }
+
+    func testDecodesRunnerMCPServersAvailableUnsupportedUnavailableAndFutureTokens() throws {
+        let availableJSON = """
+        {
+          "schemaVersion": 1,
+          "runnerKind": "claude_code",
+          "scope": "user_and_hosted",
+          "inspection": "available",
+          "inspectedAt": "2026-12-06T13:45:00.000Z",
+          "servers": [
+            {
+              "id": "claude_code:claude.ai optima-agents",
+              "name": "claude.ai optima-agents",
+              "origin": "claudeai",
+              "status": "connected",
+              "summary": "Connected via Claude Code (claude.ai connector).",
+              "deliverySummary": "Server version 1.2.0.",
+              "runnerKinds": ["claude_code"],
+              "groups": [
+                {
+                  "id": "tools",
+                  "title": "Tools",
+                  "summary": "Tools reported by this MCP server.",
+                  "enabled": true,
+                  "runnerKinds": ["claude_code"],
+                  "tools": [
+                    {
+                      "id": "claude_code:claude.ai optima-agents:show_usage_dashboard",
+                      "name": "show_usage_dashboard",
+                      "summary": "Show the Optima usage dashboard.",
+                      "readOnly": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+        """
+
+        let available = try JSONDecoder().decode(RunnerMCPServersResponse.self, from: Data(availableJSON.utf8))
+        XCTAssertTrue(available.isAvailable)
+        XCTAssertFalse(available.isUnsupported)
+        XCTAssertFalse(available.isUnavailable)
+        XCTAssertEqual(available.runnerKind, "claude_code")
+        XCTAssertEqual(available.scope, "user_and_hosted")
+        XCTAssertEqual(available.inspectedAt, "2026-12-06T13:45:00.000Z")
+        XCTAssertNil(available.message)
+        XCTAssertEqual(available.servers.count, 1)
+        XCTAssertEqual(available.servers.first?.origin, "claudeai")
+        XCTAssertEqual(available.servers.first?.toolCount, 1)
+
+        let unsupportedJSON = """
+        {
+          "schemaVersion": 1,
+          "runnerKind": "cursor",
+          "scope": "user_and_hosted",
+          "inspection": "unsupported",
+          "message": "This runner does not expose a live MCP server inspection API.",
+          "servers": []
+        }
+        """
+        let unsupported = try JSONDecoder().decode(RunnerMCPServersResponse.self, from: Data(unsupportedJSON.utf8))
+        XCTAssertTrue(unsupported.isUnsupported)
+        XCTAssertFalse(unsupported.isAvailable)
+        XCTAssertNil(unsupported.inspectedAt)
+        XCTAssertEqual(unsupported.servers, [])
+
+        let unavailableJSON = """
+        {
+          "schemaVersion": 1,
+          "runnerKind": "codex",
+          "scope": "user_and_hosted",
+          "inspection": "unavailable",
+          "message": "Timed out reading MCP servers from Codex app-server.",
+          "inspectedAt": "2026-12-06T13:45:00.000Z",
+          "servers": []
+        }
+        """
+        let unavailable = try JSONDecoder().decode(RunnerMCPServersResponse.self, from: Data(unavailableJSON.utf8))
+        XCTAssertTrue(unavailable.isUnavailable)
+        XCTAssertEqual(unavailable.message, "Timed out reading MCP servers from Codex app-server.")
+
+        let futureJSON = """
+        {
+          "schemaVersion": 2,
+          "runnerKind": "acp_future",
+          "scope": "org_and_hosted",
+          "inspection": "partial_future_state",
+          "servers": [
+            {
+              "id": "acp_future:docs",
+              "name": "Docs",
+              "origin": "future_origin",
+              "status": "rate_limited",
+              "summary": "Rate limited.",
+              "runnerKinds": ["acp_future"],
+              "groups": []
+            }
+          ]
+        }
+        """
+        let future = try JSONDecoder().decode(RunnerMCPServersResponse.self, from: Data(futureJSON.utf8))
+        XCTAssertEqual(future.scope, "org_and_hosted")
+        XCTAssertEqual(future.inspection, "partial_future_state")
+        XCTAssertFalse(future.isAvailable)
+        XCTAssertFalse(future.isUnsupported)
+        XCTAssertFalse(future.isUnavailable)
+        XCTAssertEqual(future.servers.first?.origin, "future_origin")
+        XCTAssertEqual(future.servers.first?.status, "rate_limited")
+    }
+
+    func testFetchRunnerMCPServersBuildsRouteAndQueryAndHandlesAuthAndRouteMiss() async throws {
+        let body = """
+        {
+          "schemaVersion": 1,
+          "runnerKind": "claude_code",
+          "scope": "user_and_hosted",
+          "inspection": "available",
+          "servers": []
+        }
+        """
+        ContractStubURLProtocol.respond(status: 200, body: body)
+        let response = try await ContractStubURLProtocol.makeClient().fetchRunnerMCPServers(runnerKind: "claude_code")
+        let initialRequest = try XCTUnwrap(ContractStubURLProtocol.request)
+        XCTAssertEqual(initialRequest.url?.path, "/base/api/runners/claude_code/mcp-servers")
+        XCTAssertNil(initialRequest.url?.query)
+        XCTAssertEqual(initialRequest.httpMethod, "GET")
+        XCTAssertEqual(response?.isAvailable, true)
+
+        ContractStubURLProtocol.respond(status: 200, body: body)
+        _ = try await ContractStubURLProtocol.makeClient().fetchRunnerMCPServers(
+            runnerKind: "codex",
+            refresh: true
+        )
+        let refreshRequest = try XCTUnwrap(ContractStubURLProtocol.request)
+        XCTAssertEqual(refreshRequest.url?.path, "/base/api/runners/codex/mcp-servers")
+        XCTAssertEqual(refreshRequest.url?.query, "refresh=true")
+
+        ContractStubURLProtocol.respond(status: 404, body: """
+        {"message":"Route GET:/api/runners/claude_code/mcp-servers not found","error":"Not Found","statusCode":404}
+        """)
+        let routeMiss = try await ContractStubURLProtocol.makeClient().fetchRunnerMCPServers(runnerKind: "claude_code")
+        XCTAssertNil(routeMiss)
+
+        ContractStubURLProtocol.respond(status: 401, body: #"{"error":"Unauthorized"}"#)
+        do {
+            _ = try await ContractStubURLProtocol.makeClient().fetchRunnerMCPServers(runnerKind: "claude_code")
+            XCTFail("Expected unauthorized error to throw")
+        } catch let error as APIClientError {
+            XCTAssertEqual(error, .unauthorized)
+        }
+    }
 }

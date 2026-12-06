@@ -18,7 +18,7 @@ For a focused change, start with the matching sections:
 | --- | --- | --- |
 | Managed settings | [Config](api/API.md#config) | [Settings and migration](safety/TRUST_AND_SAFETY.md#managed-settings) |
 | Runner discovery | [Capabilities](api/API.md#coding-agent-capabilities) | [Catalog and readiness](safety/TRUST_AND_SAFETY.md#runner-catalog-and-readiness) |
-| Built-in MCP servers | [Built-in MCP Servers](api/API.md#built-in-mcp-servers) | [Built-in MCP server catalog](safety/TRUST_AND_SAFETY.md#built-in-mcp-server-catalog) |
+| Built-in & runner MCP servers | [MCP Servers](api/API.md#built-in-mcp-servers) | [MCP catalog & runner inspection](safety/TRUST_AND_SAFETY.md#built-in-mcp-server-catalog) |
 | Sessions and turns | [Agent sessions](api/API.md#agent-sessions) | [Persistence](safety/TRUST_AND_SAFETY.md#session-persistence) |
 | Files and search | [Workspaces](api/API.md#workspaces) | [Workspace files](safety/TRUST_AND_SAFETY.md#workspace-files) |
 | Media previews | [Media reads](api/API.md#tree-file-preview-and-media) | [Media bounds](safety/TRUST_AND_SAFETY.md#file-index-search-preview-media-and-skills) |

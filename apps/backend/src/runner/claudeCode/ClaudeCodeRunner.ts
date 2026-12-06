@@ -18,6 +18,8 @@ import { delay, withTimeout } from "../shared/asyncUtils";
 import { arrayValue, objectValue, stringValue } from "../shared/jsonValues";
 import { compactionThresholdFromContextUsage } from "./contextUsage";
 import { discoverClaudeCodeCapabilities } from "./discovery";
+import { discoverClaudeCodeMcpServers } from "./mcpDiscovery";
+import { CachedRunnerMcpDiscovery, type RunnerMcpServersReport, type RunnerMcpServersRequest } from "../shared/mcpDiscovery";
 import { runnerMetadataFromMessage, completionFromClaudeCodeMessage, mapClaudeCodeMessage } from "./messageMapper";
 import { ClaudeCodeChecklist } from "./checklist";
 import {
@@ -76,6 +78,7 @@ export class ClaudeCodeRunner implements AgentRunner {
   // through the SDK `canUseTool` callback and waits here; the answer route
   // settles it. Released with the turn, the child, and the session.
   private readonly questions: PendingQuestionRequests;
+  private readonly mcpDiscovery: CachedRunnerMcpDiscovery;
   private capabilitiesCache?: { promise: Promise<CodingAgentCapabilities>; expiresAtMs: number };
   private backgroundListener?: AgentRunnerBackgroundListener;
 
@@ -88,6 +91,7 @@ export class ClaudeCodeRunner implements AgentRunner {
     this.questions = new PendingQuestionRequests(
       deps.questionTimeoutMs !== undefined ? { timeoutMs: deps.questionTimeoutMs } : {}
     );
+    this.mcpDiscovery = new CachedRunnerMcpDiscovery(() => discoverClaudeCodeMcpServers(this.config, this.loadQuery));
     this.sessions = new PersistentRunnerSessionHost({
       runnerKind: "claude_code",
       // The registry owns this: the host arms an idle timer only for a runner it
@@ -126,6 +130,10 @@ export class ClaudeCodeRunner implements AgentRunner {
       }
     });
     return entry.promise;
+  }
+
+  listMcpServers(request?: RunnerMcpServersRequest): Promise<RunnerMcpServersReport> {
+    return this.mcpDiscovery.read(request);
   }
 
   validateInputParts(inputParts: AgentRunnerInputPart[] | undefined): void {
