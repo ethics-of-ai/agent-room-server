@@ -470,7 +470,11 @@ A runner whose protocol has no live MCP inspection API returns `200 OK` with
   `"unavailable"`) are open string vocabularies.
 - `inspectedAt` is an optional ISO-8601 UTC timestamp set when a live probe
   finishes. `message` carries an optional redacted explanation for
-  `"unsupported"`, `"unavailable"`, or truncated payloads.
+  `"unsupported"`, `"unavailable"`, truncated payloads, or partial-inspection
+  caveats (such as a signed-out runner whose hosted connectors could not be
+  loaded). `suggestedCommand` carries an optional bounded, single-line terminal
+  command (for example `"claude auth login"`) that clients may highlight for
+  copying and never execute.
 - Each item in `servers` reuses the `GET /api/mcp-servers` server shape.
   `origin` maps from the runner's source or scope (such as `"claudeai"`,
   `"user"`, `"plugin"`, `"managed"`, `"enterprise"`, or `"runner_connector"`)

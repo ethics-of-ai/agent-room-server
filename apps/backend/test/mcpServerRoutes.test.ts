@@ -358,6 +358,8 @@ describe("GET /api/runners/:runnerKind/mcp-servers", () => {
           receivedRequests.push(request);
           return {
             inspection: "available",
+            message: "Claude Code is not signed in.",
+            suggestedCommand: "claude auth login\n",
             inspectedAt: "2026-12-06T14:00:00.000Z",
             servers: [
               {
@@ -405,6 +407,8 @@ describe("GET /api/runners/:runnerKind/mcp-servers", () => {
           expect(payload.runnerKind).toBe("claude_code");
           expect(payload.scope).toBe(RUNNER_MCP_SCOPE_USER_AND_HOSTED);
           expect(payload.inspection).toBe("available");
+          expect(payload.message).toBe("Claude Code is not signed in.");
+          expect(payload.suggestedCommand).toBe("claude auth login");
           expect(payload.inspectedAt).toBe("2026-12-06T14:00:00.000Z");
           expect(payload.servers).toHaveLength(2);
           expect(payload.servers[0]).toMatchObject({

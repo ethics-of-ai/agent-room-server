@@ -160,9 +160,12 @@ catalog:
 - **Untrusted text and size bounds.** Server names (128 chars), summaries (240
   chars), delivery or error notes (300 chars), tool names (128 chars), and tool
   summaries (240 chars) have control characters collapsed and lengths clamped.
+  Suggested commands have control characters collapsed and values exceeding 128
+  chars are omitted rather than truncated into a broken command.
   Responses are bounded at 100 servers per runner, 200 tools per server, and 10
   pagination pages on Codex. Successful probes cache in memory for 5 minutes
-  per runner; `"unavailable"` failures are never cached.
+  per runner; `"unavailable"` failures and signed-out partial probes are never
+  cached.
 - **Workspace MCP configs stay outside Settings.** Workspace-scoped MCP servers
   continue to follow each runner's workspace-settings posture documented under
   [Built-in runner posture](#built-in-runner-posture).

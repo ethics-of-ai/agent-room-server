@@ -10,6 +10,7 @@ import {
   RUNNER_MCP_SCOPE_USER_AND_HOSTED,
   RUNNER_MCP_SERVERS_SCHEMA_VERSION,
   projectRunnerMcpServers,
+  sanitizeMcpSuggestedCommand,
   sanitizeMcpText,
   type RunnerMcpInspectionStatus
 } from "../runner/shared/mcpDiscovery";
@@ -21,6 +22,7 @@ export interface PublicRunnerMcpServersResponse {
   readonly scope: string;
   readonly inspection: RunnerMcpInspectionStatus;
   readonly message?: string;
+  readonly suggestedCommand?: string;
   readonly inspectedAt?: string;
   readonly servers: readonly PublicMcpServer[];
 }
@@ -88,6 +90,7 @@ export async function registerMcpServerRoutes(
       const projected = projectRunnerMcpServers(runnerKind, descriptor.displayName, report.servers);
       const truncated = projected.truncated || report.truncated === true;
       const baseMessage = sanitizeMcpText(report.message, MAX_MCP_DELIVERY_NOTE_CHARS);
+      const suggestedCommand = sanitizeMcpSuggestedCommand(report.suggestedCommand);
       const combinedMessage = truncated
         ? baseMessage
           ? sanitizeMcpText(`${baseMessage} ${TRUNCATION_NOTE}`, MAX_MCP_DELIVERY_NOTE_CHARS)
@@ -100,6 +103,7 @@ export async function registerMcpServerRoutes(
         scope: RUNNER_MCP_SCOPE_USER_AND_HOSTED,
         inspection: report.inspection,
         ...(combinedMessage ? { message: combinedMessage } : {}),
+        ...(suggestedCommand ? { suggestedCommand } : {}),
         ...(report.inspectedAt ? { inspectedAt: report.inspectedAt } : {}),
         servers: projected.servers
       };

@@ -12,6 +12,7 @@ export const MAX_MCP_SUMMARY_CHARS = 240;
 export const MAX_MCP_DELIVERY_NOTE_CHARS = 300;
 export const MAX_MCP_TOOL_NAME_CHARS = 128;
 export const MAX_MCP_TOOL_SUMMARY_CHARS = 240;
+export const MAX_MCP_SUGGESTED_COMMAND_CHARS = 128;
 
 const DEFAULT_CACHE_TTL_MS = 5 * 60_000;
 const CONTROL_AND_WHITESPACE_PATTERN = /[\u0000-\u001f\u007f\u2028\u2029\s]+/g;
@@ -40,9 +41,12 @@ export interface RunnerMcpServerEntry {
 export interface RunnerMcpServersReport {
   readonly inspection: RunnerMcpInspectionStatus;
   readonly message?: string;
+  readonly suggestedCommand?: string;
   readonly inspectedAt?: string;
   readonly servers: readonly RunnerMcpServerEntry[];
   readonly truncated?: boolean;
+  /** Internal cache hint: false skips TTL caching (for example, when a runner is signed out). */
+  readonly cacheable?: boolean;
 }
 
 function toSnakeToken(raw: string): string {
@@ -103,6 +107,13 @@ export function sanitizeMcpText(raw: string | undefined, maxLength: number): str
   if (cleaned.length <= maxLength) return cleaned;
   if (maxLength <= 3) return cleaned.slice(0, maxLength);
   return `${cleaned.slice(0, maxLength - 3).trimEnd()}...`;
+}
+
+export function sanitizeMcpSuggestedCommand(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  const cleaned = redactSecrets(raw).replace(CONTROL_AND_WHITESPACE_PATTERN, " ").trim();
+  if (!cleaned || cleaned.length > MAX_MCP_SUGGESTED_COMMAND_CHARS) return undefined;
+  return cleaned;
 }
 
 function originPhrase(origin: string): string {
@@ -271,7 +282,8 @@ export function projectRunnerMcpServers(
 /**
  * In-memory TTL cache for a runner's MCP server inspection. Deduplicates
  * concurrent probes, honors explicit refresh requests, and never caches
- * `"unavailable"` reports or rejected promises so retries observe fixes.
+ * `"unavailable"` reports, `cacheable: false` reports (such as signed-out
+ * caveats), or rejected promises so retries observe fixes.
  */
 export class CachedRunnerMcpDiscovery {
   private cached?: { report: RunnerMcpServersReport; expiresAtMs: number };
@@ -296,9 +308,9 @@ export class CachedRunnerMcpDiscovery {
     const run = this.loader().then(
       (report) => {
         if (this.inFlight === run) this.inFlight = undefined;
-        if (report.inspection !== "unavailable") {
+        if (report.inspection !== "unavailable" && report.cacheable !== false) {
           this.cached = { report, expiresAtMs: this.now() + this.ttlMs };
-        } else if (request?.refresh) {
+        } else if (request?.refresh || report.cacheable === false) {
           this.cached = undefined;
         }
         return report;

@@ -12,6 +12,7 @@ public struct RunnerMCPServersResponse: Codable, Hashable, Sendable {
     public var scope: String
     public var inspection: String
     public var message: String?
+    public var suggestedCommand: String?
     public var inspectedAt: String?
     public var servers: [MCPServerDescriptor]
 
@@ -25,6 +26,7 @@ public struct RunnerMCPServersResponse: Codable, Hashable, Sendable {
         scope: String,
         inspection: String,
         message: String? = nil,
+        suggestedCommand: String? = nil,
         inspectedAt: String? = nil,
         servers: [MCPServerDescriptor] = []
     ) {
@@ -33,6 +35,7 @@ public struct RunnerMCPServersResponse: Codable, Hashable, Sendable {
         self.scope = scope
         self.inspection = inspection
         self.message = message
+        self.suggestedCommand = suggestedCommand
         self.inspectedAt = inspectedAt
         self.servers = servers
     }

@@ -400,15 +400,20 @@ projection helpers above `apps/backend/src/runner` check only for the method's
 presence and never branch on a runner id. Shared sanitization, length and
 count bounds, `PublicMcpServer` projection, and the 5-minute in-memory cache
 (`CachedRunnerMcpDiscovery`, which deduplicates in-flight probes and never
-caches `unavailable` results) live in `runner/shared/mcpDiscovery.ts`.
+caches `unavailable` or `cacheable: false` results) live in `runner/shared/mcpDiscovery.ts`.
 
 - `claude_code` (`runner/claudeCode/mcpDiscovery.ts`): spawns one isolated SDK
   query in `process.cwd()` with `settingSources: ["user"]` and no AgentRoom SDK
-  MCP server attached, then calls `query.mcpServerStatus()`. Verified against
-  Claude Code 2.1.325: `settingSources: []` returns zero servers, while
-  `["user"]` returns user, plugin, managed, and `claude.ai` hosted servers
-  without loading workspace `.mcp.json`. Entries with `source` or `scope` of
-  `sdk`, `project`, or `local` are filtered out defensively.
+  MCP server attached, then calls `query.mcpServerStatus()` (and
+  `query.accountInfo()` when no `claudeai` servers are present). Verified against Claude Code 2.1.325:
+  `settingSources: []` returns zero servers, while `["user"]` returns user,
+  plugin, managed, and `claude.ai` hosted servers without loading workspace
+  `.mcp.json`. Entries with `source` or `scope` of `sdk`, `project`, or `local`
+  are filtered out defensively. When `accountInfo()` reports Claude Code is
+  signed out (`claudeCodeLoginCheck` -> `unavailable`) and no `claudeai` servers
+  were returned, the report includes a sign-in caveat `message`,
+  `suggestedCommand: "claude auth login"`, and skips TTL caching so signing in
+  takes effect immediately on the next read.
 - `codex` (`runner/codex/mcpDiscovery.ts`): in JSON-RPC mode, spawns one
   app-server probe in `process.cwd()` with `codexChildEnv()`, sends
   `initialize`, and paginates `mcpServerStatus/list`

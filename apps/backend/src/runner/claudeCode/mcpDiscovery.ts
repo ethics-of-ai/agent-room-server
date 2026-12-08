@@ -4,16 +4,22 @@ import { withTimeout } from "../shared/asyncUtils";
 import { arrayValue, objectValue, stringValue } from "../shared/jsonValues";
 import {
   MAX_MCP_DELIVERY_NOTE_CHARS,
+  normalizeMcpOrigin,
   parseMcpToolEntry,
   sanitizeMcpText,
   type RunnerMcpServerEntry,
   type RunnerMcpServersReport,
   type RunnerMcpToolEntry
 } from "../shared/mcpDiscovery";
+import { claudeCodeLoginCheck } from "./discovery";
 import type { ClaudeCodeQuery, ClaudeCodeQueryLoader } from "./sdk";
 import { claudeCodeQueryOptions, effectiveClaudeCodeSettings } from "./settings";
 
 const MCP_STATUS_TIMEOUT_MS = 20_000;
+const ACCOUNT_INFO_TIMEOUT_MS = 5_000;
+const SIGNED_OUT_CONNECTORS_MESSAGE =
+  "Claude Code is not signed in. Sign in with claude auth login on your Mac to load hosted claude.ai connectors, then refresh.";
+const SIGNED_OUT_SUGGESTED_COMMAND = "claude auth login";
 
 /**
  * Spawns one isolated Claude Code SDK query in the backend's own cwd with
@@ -62,8 +68,17 @@ export async function discoverClaudeCodeMcpServers(
       "Timed out reading Claude Code MCP servers"
     );
     const servers = parseClaudeCodeMcpStatuses(rawStatuses);
+    const hasHostedConnectors = servers.some((server) => normalizeMcpOrigin(server.origin) === "claudeai");
+    // Query accountInfo after mcpServerStatus so the child's cold-start MCP init
+    // has already finished and accountInfo does not race against its 5 s timeout.
+    const account = hasHostedConnectors
+      ? undefined
+      : await readOptionalAccountInfo(query, Math.min(timeoutMs, ACCOUNT_INFO_TIMEOUT_MS));
+    const signedOut = account !== undefined && claudeCodeLoginCheck(account).status === "unavailable";
+    const message = signedOut ? SIGNED_OUT_CONNECTORS_MESSAGE : undefined;
     return {
       inspection: "available",
+      ...(message ? { message, suggestedCommand: SIGNED_OUT_SUGGESTED_COMMAND, cacheable: false } : {}),
       inspectedAt: new Date().toISOString(),
       servers
     };
@@ -124,4 +139,13 @@ function parseClaudeCodeMcpTools(rawTools: unknown): RunnerMcpToolEntry[] {
     if (parsed) tools.push(parsed);
   }
   return tools;
+}
+
+async function readOptionalAccountInfo(query: ClaudeCodeQuery, timeoutMs: number): Promise<unknown> {
+  if (typeof query.accountInfo !== "function") return undefined;
+  try {
+    return await withTimeout(Promise.resolve(query.accountInfo()), timeoutMs, "Timed out reading Claude Code account info");
+  } catch {
+    return undefined;
+  }
 }

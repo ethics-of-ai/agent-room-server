@@ -222,9 +222,27 @@ final class MCPServerCatalogTests: XCTestCase {
         XCTAssertEqual(available.scope, "user_and_hosted")
         XCTAssertEqual(available.inspectedAt, "2026-12-06T13:45:00.000Z")
         XCTAssertNil(available.message)
+        XCTAssertNil(available.suggestedCommand)
         XCTAssertEqual(available.servers.count, 1)
         XCTAssertEqual(available.servers.first?.origin, "claudeai")
         XCTAssertEqual(available.servers.first?.toolCount, 1)
+
+        let signedOutJSON = """
+        {
+          "schemaVersion": 1,
+          "runnerKind": "claude_code",
+          "scope": "user_and_hosted",
+          "inspection": "available",
+          "message": "Claude Code is not signed in.",
+          "suggestedCommand": "claude auth login",
+          "inspectedAt": "2026-12-07T21:20:00.000Z",
+          "servers": []
+        }
+        """
+        let signedOut = try JSONDecoder().decode(RunnerMCPServersResponse.self, from: Data(signedOutJSON.utf8))
+        XCTAssertTrue(signedOut.isAvailable)
+        XCTAssertEqual(signedOut.message, "Claude Code is not signed in.")
+        XCTAssertEqual(signedOut.suggestedCommand, "claude auth login")
 
         let unsupportedJSON = """
         {

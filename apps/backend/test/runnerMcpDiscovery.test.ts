@@ -13,6 +13,7 @@ import {
   CachedRunnerMcpDiscovery,
   MAX_MCP_DELIVERY_NOTE_CHARS,
   MAX_MCP_SERVER_NAME_CHARS,
+  MAX_MCP_SUGGESTED_COMMAND_CHARS,
   MAX_MCP_TOOL_NAME_CHARS,
   MAX_MCP_TOOL_SUMMARY_CHARS,
   MAX_RUNNER_MCP_SERVERS,
@@ -20,6 +21,7 @@ import {
   normalizeMcpOrigin,
   normalizeMcpStatus,
   projectRunnerMcpServers,
+  sanitizeMcpSuggestedCommand,
   sanitizeMcpText,
   type RunnerMcpServerEntry,
   type RunnerMcpServersReport
@@ -259,6 +261,56 @@ describe("CachedRunnerMcpDiscovery", () => {
     const r6 = await cache.read();
     expect(calls).toBe(5);
     expect(r6.servers[0]?.name).toBe("srv-5");
+
+    // Explicitly uncacheable reports (such as signed-out caveats) are not cached and clear stale entries.
+    let uncacheableStep = 0;
+    const uncacheableCache = new CachedRunnerMcpDiscovery(
+      () => {
+        uncacheableStep += 1;
+        if (uncacheableStep === 1) {
+          return Promise.resolve({
+            inspection: "available",
+            servers: [{ name: "stale-hosted" }]
+          });
+        }
+        if (uncacheableStep === 2) {
+          return Promise.resolve({
+            inspection: "available",
+            message: "Runner is signed out.",
+            cacheable: false,
+            servers: [{ name: "local-only" }]
+          });
+        }
+        return Promise.resolve({
+          inspection: "available",
+          servers: [{ name: "local-only" }, { name: "hosted" }]
+        });
+      },
+      60_000,
+      () => clock
+    );
+    const populated = await uncacheableCache.read();
+    expect(populated.servers[0]?.name).toBe("stale-hosted");
+    expect((await uncacheableCache.read()).servers[0]?.name).toBe("stale-hosted");
+    expect(uncacheableStep).toBe(1);
+
+    // Refreshing into a cacheable: false report clears the previously cached entry.
+    const u1 = await uncacheableCache.read({ refresh: true });
+    expect(u1.message).toBe("Runner is signed out.");
+    expect(uncacheableStep).toBe(2);
+
+    // Next read within the original TTL window still misses cache and observes the recovery.
+    const u2 = await uncacheableCache.read();
+    expect(u2.servers).toHaveLength(2);
+    expect(uncacheableStep).toBe(3);
+  });
+
+  it("normalizes suggested commands to one line and omits values exceeding the bound instead of truncating", () => {
+    expect(sanitizeMcpSuggestedCommand("  claude\tauth\nlogin  ")).toBe("claude auth login");
+    expect(sanitizeMcpSuggestedCommand("   \n\t  ")).toBeUndefined();
+    const exact = "a".repeat(MAX_MCP_SUGGESTED_COMMAND_CHARS);
+    expect(sanitizeMcpSuggestedCommand(exact)).toBe(exact);
+    expect(sanitizeMcpSuggestedCommand(`${exact}x`)).toBeUndefined();
   });
 });
 
@@ -406,6 +458,80 @@ describe("Claude Code MCP discovery", () => {
     expect(second.inspection).toBe("unsupported");
     expect(calls).toBe(1);
     await runner.dispose();
+  });
+
+  it("emits an uncached signed-out caveat when accountInfo reports tokenSource none and omits it once signed in", async () => {
+    let signedIn = false;
+    let calls = 0;
+    const runner = new ClaudeCodeRunner(testConfig(), {
+      loadQuery: async () => () => {
+        calls += 1;
+        const isSignedIn = signedIn;
+        return {
+          async *[Symbol.asyncIterator]() {},
+          async interrupt() {},
+          async accountInfo() {
+            return isSignedIn
+              ? { apiProvider: "firstParty" }
+              : { apiProvider: "firstParty", tokenSource: "none" };
+          },
+          async mcpServerStatus() {
+            return isSignedIn
+              ? [
+                  { name: "Snyk", source: "user", status: "connected", tools: [] },
+                  { name: "claude.ai optima-agents", source: "claudeai", status: "connected", tools: [] }
+                ]
+              : [{ name: "Snyk", source: "user", status: "connected", tools: [] }];
+          },
+          async return() {
+            return { value: undefined, done: true };
+          }
+        };
+      }
+    });
+
+    const signedOutReport = await runner.listMcpServers();
+    expect(signedOutReport.inspection).toBe("available");
+    expect(signedOutReport.cacheable).toBe(false);
+    expect(signedOutReport.message).toContain("claude auth login");
+    expect(signedOutReport.suggestedCommand).toBe("claude auth login");
+    expect(signedOutReport.servers.map((server) => server.name)).toEqual(["Snyk"]);
+
+    // Because signed-out results are not cached, the next read immediately observes sign-in.
+    signedIn = true;
+    const signedInReport = await runner.listMcpServers();
+    expect(signedInReport.inspection).toBe("available");
+    expect(signedInReport.message).toBeUndefined();
+    expect(signedInReport.suggestedCommand).toBeUndefined();
+    expect(signedInReport.cacheable).toBeUndefined();
+    expect(signedInReport.servers.map((server) => server.name)).toEqual(["Snyk", "claude.ai optima-agents"]);
+    expect(calls).toBe(2);
+
+    // Once signed in, the result is cached.
+    const cachedReport = await runner.listMcpServers();
+    expect(cachedReport.servers).toHaveLength(2);
+    expect(calls).toBe(2);
+    await runner.dispose();
+  });
+
+  it("still returns MCP servers when accountInfo rejects", async () => {
+    const report = await discoverClaudeCodeMcpServers(testConfig(), async () => () => ({
+      async *[Symbol.asyncIterator]() {},
+      async interrupt() {},
+      async accountInfo() {
+        throw new Error("account info unavailable");
+      },
+      async mcpServerStatus() {
+        return [{ name: "Snyk", source: "user", status: "connected", tools: [] }];
+      },
+      async return() {
+        return { value: undefined, done: true };
+      }
+    }));
+
+    expect(report.inspection).toBe("available");
+    expect(report.message).toBeUndefined();
+    expect(report.servers.map((server) => server.name)).toEqual(["Snyk"]);
   });
 });
 
